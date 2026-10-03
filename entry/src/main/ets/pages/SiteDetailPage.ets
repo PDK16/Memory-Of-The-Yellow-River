@@ -10,6 +10,7 @@ import { Note } from '../model/Note';
 import { Tag } from '../model/Tag';
 import { FavoriteWithSite } from '../model/Favorite';
 import { CollapseSection } from '../components/CollapseSection';
+import { formatTime } from '../common/utils/TimeUtil';
 import {
   COLOR_FAVORITE,
   COLOR_PRIMARY,
@@ -21,15 +22,6 @@ import {
 } from '../common/constants/Constants';
 
 const TAG = 'SiteDetailPage';
-
-function pad(n: number): string {
-  return n < 10 ? '0' + n.toString() : n.toString();
-}
-
-function formatTime(ts: number): string {
-  const d: Date = new Date(ts);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 function parseSiteIdFromParams(params: Object | undefined): number {
   if (params === undefined || params === null) {

@@ -113,5 +113,41 @@ export default function userDataRepositoryTest() {
       }
       expect(edgeCount).assertEqual(0);
     });
+
+    it('listFavorites_empty_initiallyEmpty', 0, async () => {
+      const repo: UserDataRepository =
+        new UserDataRepository(await getTestStore());
+      const before: FavoriteWithSite[] = await repo.listFavorites();
+      for (let i = 0; i < before.length; i++) {
+        await repo.removeFavorite(before[i].site.id);
+      }
+      const after: FavoriteWithSite[] = await repo.listFavorites();
+      expect(after.length).assertEqual(0);
+    });
+
+    it('addTag_customTag_appendToList', 0, async () => {
+      const repo: UserDataRepository =
+        new UserDataRepository(await getTestStore());
+      const tag: Tag = await repo.addTag('研学之旅');
+      expect(tag.isPreset).assertFalse();
+      const tags: Tag[] = await repo.listTags();
+      const names: string[] = tags.map((t: Tag): string => t.name);
+      expect(names.includes('研学之旅')).assertTrue();
+      let presetCount = 0;
+      for (let i = 0; i < tags.length; i++) {
+        if (tags[i].isPreset) {
+          presetCount++;
+        }
+      }
+      const idx: number = names.indexOf('研学之旅');
+      expect(idx >= presetCount).assertTrue();
+    });
+
+    it('listFavoritesByTag_unknownTag_returnsEmpty', 0, async () => {
+      const repo: UserDataRepository =
+        new UserDataRepository(await getTestStore());
+      const list: FavoriteWithSite[] = await repo.listFavoritesByTag(99999);
+      expect(list.length).assertEqual(0);
+    });
   });
 }
