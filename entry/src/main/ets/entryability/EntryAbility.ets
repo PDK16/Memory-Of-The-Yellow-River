@@ -1,6 +1,8 @@
 import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
+import { DbHelper } from '../repository/DbHelper';
 
 const DOMAIN = 0x0000;
 
@@ -16,6 +18,10 @@ export default class EntryAbility extends UIAbility {
   onWindowStageCreate(windowStage: window.WindowStage): void {
     // Main window is created, set main page for this ability
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onWindowStageCreate');
+
+    DbHelper.getRdbStore(this.context).catch((error: BusinessError) => {
+      hilog.error(DOMAIN, 'DbHelper', 'warmup failed: %{public}s', JSON.stringify(error));
+    });
 
     windowStage.loadContent('pages/Index', (err) => {
       if (err.code) {

@@ -7,19 +7,23 @@ $ErrorActionPreference = "Stop"
 $SdkHome = "D:\DevEco Studio\sdk"
 $Hvigorw = "D:\DevEco Studio\tools\hvigor\bin\hvigorw.bat"
 $Hdc = Join-Path $SdkHome "default\openharmony\toolchains\hdc.exe"
+$HapMain = "D:\MemoryOfTheYellowRiver\entry\build\default\outputs\default\entry-default-signed.hap"
 $Hap = "D:\MemoryOfTheYellowRiver\entry\build\default\outputs\ohosTest\entry-ohosTest-signed.hap"
 $Bundle = "com.example.memoryoftheyellowriver"
 
 $env:DEVECO_SDK_HOME = $SdkHome
 
-Write-Host "[1/3] Building ohosTest HAP..." -ForegroundColor Cyan
-& $Hvigorw --mode module -p module=entry@ohosTest assembleHap | Out-Null
+Write-Host "[1/3] Building HAPs (main + ohosTest)..." -ForegroundColor Cyan
+& $Hvigorw assembleHap 2>&1 | Out-Null
+& $Hvigorw --mode module -p module=entry@ohosTest assembleHap 2>&1 | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-Host "BUILD FAILED" -ForegroundColor Red; exit 1 }
-if (-not (Test-Path $Hap)) { Write-Host "HAP not found: $Hap" -ForegroundColor Red; exit 1 }
+if (-not ((Test-Path $HapMain) -and (Test-Path $Hap))) { Write-Host "HAP not found" -ForegroundColor Red; exit 1 }
 
 Write-Host "[2/3] Installing to $Device..." -ForegroundColor Cyan
+& $Hdc -t $Device install -r $HapMain | Out-Null
+if ($LASTEXITCODE -ne 0) { Write-Host "INSTALL MAIN FAILED" -ForegroundColor Red; exit 1 }
 & $Hdc -t $Device install -r $Hap | Out-Null
-if ($LASTEXITCODE -ne 0) { Write-Host "INSTALL FAILED" -ForegroundColor Red; exit 1 }
+if ($LASTEXITCODE -ne 0) { Write-Host "INSTALL TEST FAILED" -ForegroundColor Red; exit 1 }
 
 Write-Host "[3/3] Running tests..." -ForegroundColor Cyan
 $cmd = "aa test -b $Bundle -m entry_test -s unittest /ets/testrunner/OpenHarmonyTestRunner -s timeout 15000"

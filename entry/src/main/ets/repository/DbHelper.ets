@@ -1,0 +1,212 @@
+import { relationalStore } from '@kit.ArkData';
+import { common } from '@kit.AbilityKit';
+import { util } from '@kit.ArkTS';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+
+const TAG = 'DbHelper';
+const DB_NAME = 'huanghe.db';
+const TEST_DB_NAME = 'huanghe_test.db';
+
+export class SiteSeedRaw {
+  name: string = '';
+  era: string = '';
+  type: string = '';
+  city: string = '';
+  lng: number = 0;
+  lat: number = 0;
+  intro: string = '';
+  archaeology: string = '';
+  events: string = '';
+  poems: string = '';
+  tourism: string = '';
+  images: string[] = [];
+}
+
+const DDL: string[] = [
+  `CREATE TABLE IF NOT EXISTS sites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    era TEXT NOT NULL,
+    type TEXT NOT NULL,
+    city TEXT NOT NULL,
+    lng REAL NOT NULL DEFAULT 0,
+    lat REAL NOT NULL DEFAULT 0,
+    intro TEXT,
+    archaeology TEXT,
+    events TEXT,
+    poems TEXT,
+    tourism TEXT,
+    images TEXT,
+    search_text TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS favorites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    site_id INTEGER NOT NULL,
+    user_id TEXT NOT NULL DEFAULT 'local',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE(site_id, user_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    site_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    is_preset INTEGER DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS site_tags (
+    favorite_id INTEGER NOT NULL,
+    tag_id INTEGER NOT NULL,
+    PRIMARY KEY(favorite_id, tag_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS themes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    "desc" TEXT,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS theme_sites (
+    theme_id INTEGER NOT NULL,
+    site_id INTEGER NOT NULL,
+    PRIMARY KEY(theme_id, site_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS behavior_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    site_id INTEGER NOT NULL,
+    action TEXT NOT NULL,
+    ts INTEGER NOT NULL
+  )`
+];
+
+export class DbHelper {
+  private static store: relationalStore.RdbStore | undefined = undefined;
+  private static testStore: relationalStore.RdbStore | undefined = undefined;
+
+  public static async getRdbStore(context: common.Context): Promise<relationalStore.RdbStore> {
+    const existing: relationalStore.RdbStore | undefined = DbHelper.store;
+    if (existing !== undefined) {
+      return existing;
+    }
+    const created: relationalStore.RdbStore = await DbHelper.createStore(context, DB_NAME);
+    DbHelper.store = created;
+    return created;
+  }
+
+  public static async getTestStore(context: common.Context): Promise<relationalStore.RdbStore> {
+    const existing: relationalStore.RdbStore | undefined = DbHelper.testStore;
+    if (existing !== undefined) {
+      return existing;
+    }
+    try {
+      const config: relationalStore.StoreConfig = {
+        name: TEST_DB_NAME,
+        securityLevel: relationalStore.SecurityLevel.S1
+      };
+      await relationalStore.deleteRdbStore(context, config);
+    } catch (error) {
+      hilog.warn(0x0000, TAG, 'deleteStore skipped: %{public}s', JSON.stringify(error));
+    }
+    const created: relationalStore.RdbStore = await DbHelper.createStore(context, TEST_DB_NAME);
+    DbHelper.testStore = created;
+    return created;
+  }
+
+  private static async createStore(context: common.Context,
+    dbName: string): Promise<relationalStore.RdbStore> {
+    const config: relationalStore.StoreConfig = {
+      name: dbName,
+      securityLevel: relationalStore.SecurityLevel.S1
+    };
+    const store: relationalStore.RdbStore = await relationalStore.getRdbStore(context, config);
+    await DbHelper.createTables(store);
+    await DbHelper.insertPresetTags(store);
+    await DbHelper.seedSitesIfEmpty(context, store);
+    return store;
+  }
+
+  private static async createTables(store: relationalStore.RdbStore): Promise<void> {
+    for (let i = 0; i < DDL.length; i++) {
+      try {
+        await store.executeSql(DDL[i]);
+      } catch (error) {
+        hilog.error(0x0000, TAG, 'createTables[%{public}d] failed: %{public}s', i, JSON.stringify(error));
+        throw new Error(`createTables failed at index ${i}`);
+      }
+    }
+  }
+
+  private static async insertPresetTags(store: relationalStore.RdbStore): Promise<void> {
+    const sql: string = `INSERT OR IGNORE INTO tags(name, is_preset) VALUES (?, 1)`;
+    const preset: string[] = ['待实地探访', '已去过', '研究资料'];
+    try {
+      for (let i = 0; i < preset.length; i++) {
+        await store.executeSql(sql, [preset[i]]);
+      }
+    } catch (error) {
+      hilog.error(0x0000, TAG, 'insertPresetTags failed: %{public}s', JSON.stringify(error));
+    }
+  }
+
+  private static async seedSitesIfEmpty(context: common.Context,
+    store: relationalStore.RdbStore): Promise<void> {
+    try {
+      let count = 0;
+      const countRows: relationalStore.ResultSet =
+        await store.querySql('SELECT COUNT(*) AS c FROM sites');
+      if (countRows.goToNextRow()) {
+        count = countRows.getLong(countRows.getColumnIndex('c'));
+      }
+      countRows.close();
+      if (count > 0) {
+        return;
+      }
+      const raw: Uint8Array = context.resourceManager.getRawFileContentSync('sites_seed.json');
+      const text: string = util.TextDecoder.create('utf-8', { ignoreBOM: true }).decodeToString(raw);
+      const parsed: SiteSeedRaw[] = JSON.parse(text) as SiteSeedRaw[];
+      const valid: SiteSeedRaw[] = [];
+      for (let i = 0; i < parsed.length; i++) {
+        const s: SiteSeedRaw = parsed[i];
+        if (typeof s.name === 'string' && s.name !== '' &&
+          typeof s.era === 'string' && s.era !== '' &&
+          typeof s.city === 'string' && s.city !== '') {
+          valid.push(s);
+        }
+      }
+      store.beginTransaction();
+      try {
+        for (let i = 0; i < valid.length; i++) {
+          const s: SiteSeedRaw = valid[i];
+          const bucket: relationalStore.ValuesBucket = {
+            'name': s.name,
+            'era': s.era,
+            'type': typeof s.type === 'string' ? s.type : '',
+            'city': s.city,
+            'lng': typeof s.lng === 'number' ? s.lng : 0,
+            'lat': typeof s.lat === 'number' ? s.lat : 0,
+            'intro': typeof s.intro === 'string' ? s.intro : '',
+            'archaeology': typeof s.archaeology === 'string' ? s.archaeology : '',
+            'events': typeof s.events === 'string' ? s.events : '',
+            'poems': typeof s.poems === 'string' ? s.poems : '',
+            'tourism': typeof s.tourism === 'string' ? s.tourism : '',
+            'images': Array.isArray(s.images) ? s.images.join(',') : '',
+            'search_text': s.name + (typeof s.intro === 'string' ? s.intro : '') +
+              (typeof s.archaeology === 'string' ? s.archaeology : '')
+          };
+          await store.insert('sites', bucket);
+        }
+        store.commit();
+        hilog.info(0x0000, TAG, 'seeded %{public}d sites', valid.length);
+      } catch (error) {
+        store.rollBack();
+        hilog.error(0x0000, TAG, 'seed transaction rolled back: %{public}s', JSON.stringify(error));
+      }
+    } catch (error) {
+      hilog.error(0x0000, TAG, 'seedSitesIfEmpty failed: %{public}s', JSON.stringify(error));
+    }
+  }
+}
