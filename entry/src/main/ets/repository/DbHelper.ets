@@ -214,6 +214,7 @@ export class DbHelper {
 
 export class SyncHolder {
   private static instance: SyncService | undefined = undefined;
+  private static pendingBeforeInit: number = 0;
 
   public static async get(context: common.Context): Promise<SyncService> {
     const existing: SyncService | undefined = SyncHolder.instance;
@@ -223,7 +224,21 @@ export class SyncHolder {
     const store: relationalStore.RdbStore = await DbHelper.getRdbStore(context);
     const svc: SyncService = new SyncService(store);
     await svc.init();
+    const queued: number = SyncHolder.pendingBeforeInit;
+    for (let i = 0; i < queued; i++) {
+      svc.notifyLocalChange();
+    }
+    SyncHolder.pendingBeforeInit = 0;
     SyncHolder.instance = svc;
     return svc;
+  }
+
+  public static notifyLocalChange(): void {
+    const svc: SyncService | undefined = SyncHolder.instance;
+    if (svc !== undefined) {
+      svc.notifyLocalChange();
+      return;
+    }
+    SyncHolder.pendingBeforeInit++;
   }
 }

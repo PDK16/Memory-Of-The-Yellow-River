@@ -136,6 +136,17 @@ struct CollectionPage {
           .fontWeight(FontWeight.Bold)
           .fontColor('#111827')
           .margin({ left: 12 })
+          .layoutWeight(1)
+        Text('备份')
+          .fontSize(14)
+          .fontColor(COLOR_PRIMARY)
+          .padding({ left: 12, top: 6, bottom: 6 })
+          .onClick(() => {
+            router.pushUrl({ url: 'pages/BackupPage' })
+              .catch((error: BusinessError) => {
+                hilog.error(0x0000, TAG, 'pushUrl failed: %{public}s', JSON.stringify(error));
+              });
+          })
       }
       .width('100%')
 

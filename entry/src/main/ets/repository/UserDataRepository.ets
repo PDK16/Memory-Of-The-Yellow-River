@@ -4,6 +4,7 @@ import { Favorite, FavoriteWithSite } from '../model/Favorite';
 import { Note } from '../model/Note';
 import { Tag } from '../model/Tag';
 import { Site, siteFromRow } from '../model/Site';
+import { SyncHolder } from './DbHelper';
 
 const TAG = 'UserDataRepo';
 const LOCAL_USER = 'local';
@@ -34,6 +35,7 @@ export class UserDataRepository {
     if (found === undefined) {
       throw new Error('addFavorite readback failed');
     }
+    SyncHolder.notifyLocalChange();
     return found;
   }
 
@@ -43,6 +45,7 @@ export class UserDataRepository {
         new relationalStore.RdbPredicates('favorites');
       predicates.equalTo('site_id', siteId).and().equalTo('user_id', LOCAL_USER);
       await this.store.delete(predicates);
+      SyncHolder.notifyLocalChange();
     } catch (error) {
       hilog.error(0x0000, TAG, 'removeFavorite failed: %{public}s', JSON.stringify(error));
     }
@@ -88,6 +91,7 @@ export class UserDataRepository {
       'updated_at': now
     };
     const rowId: number = await this.store.insert('notes', bucket);
+    SyncHolder.notifyLocalChange();
     return {
       id: rowId,
       siteId: siteId,
@@ -105,12 +109,14 @@ export class UserDataRepository {
     const predicates: relationalStore.RdbPredicates = new relationalStore.RdbPredicates('notes');
     predicates.equalTo('id', noteId);
     await this.store.update(bucket, predicates);
+    SyncHolder.notifyLocalChange();
   }
 
   async deleteNote(noteId: number): Promise<void> {
     const predicates: relationalStore.RdbPredicates = new relationalStore.RdbPredicates('notes');
     predicates.equalTo('id', noteId);
     await this.store.delete(predicates);
+    SyncHolder.notifyLocalChange();
   }
 
   async listNotesBySite(siteId: number): Promise<Note[]> {
@@ -154,6 +160,7 @@ export class UserDataRepository {
     };
     await this.store.insert('tags', bucket,
       relationalStore.ConflictResolution.ON_CONFLICT_IGNORE);
+    SyncHolder.notifyLocalChange();
     const predicates: relationalStore.RdbPredicates = new relationalStore.RdbPredicates('tags');
     predicates.equalTo('name', trimmed);
     const resultSet: relationalStore.ResultSet = await this.store.query(predicates);
@@ -170,6 +177,7 @@ export class UserDataRepository {
   async bindTagToFavorite(favoriteId: number, tagId: number): Promise<void> {
     const sql: string = 'INSERT OR IGNORE INTO site_tags(favorite_id, tag_id) VALUES (?, ?)';
     await this.safeExecuteSql(sql, [favoriteId, tagId]);
+    SyncHolder.notifyLocalChange();
   }
 
   async unbindTagFromFavorite(favoriteId: number, tagId: number): Promise<void> {
@@ -177,6 +185,7 @@ export class UserDataRepository {
       new relationalStore.RdbPredicates('site_tags');
     predicates.equalTo('favorite_id', favoriteId).and().equalTo('tag_id', tagId);
     await this.store.delete(predicates);
+    SyncHolder.notifyLocalChange();
   }
 
   async listFavoritesByTag(tagId: number): Promise<FavoriteWithSite[]> {
