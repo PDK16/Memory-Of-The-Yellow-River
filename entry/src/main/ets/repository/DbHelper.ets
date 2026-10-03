@@ -2,6 +2,7 @@ import { relationalStore } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { SyncService } from '../services/SyncService';
 
 const TAG = 'DbHelper';
 const DB_NAME = 'huanghe.db';
@@ -208,5 +209,21 @@ export class DbHelper {
     } catch (error) {
       hilog.error(0x0000, TAG, 'seedSitesIfEmpty failed: %{public}s', JSON.stringify(error));
     }
+  }
+}
+
+export class SyncHolder {
+  private static instance: SyncService | undefined = undefined;
+
+  public static async get(context: common.Context): Promise<SyncService> {
+    const existing: SyncService | undefined = SyncHolder.instance;
+    if (existing !== undefined) {
+      return existing;
+    }
+    const store: relationalStore.RdbStore = await DbHelper.getRdbStore(context);
+    const svc: SyncService = new SyncService(store);
+    await svc.init();
+    SyncHolder.instance = svc;
+    return svc;
   }
 }

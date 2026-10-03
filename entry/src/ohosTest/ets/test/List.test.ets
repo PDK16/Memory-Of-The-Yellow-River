@@ -4,6 +4,7 @@ import siteRepositoryTest from './SiteRepositoryTest';
 import userDataRepositoryTest from './UserDataRepositoryTest';
 import searchServiceTest from './SearchServiceTest';
 import recommendServiceTest from './RecommendServiceTest';
+import syncServiceTest from './SyncServiceTest';
 
 export default function testsuite() {
   abilityTest();
@@ -12,4 +13,5 @@ export default function testsuite() {
   userDataRepositoryTest();
   searchServiceTest();
   recommendServiceTest();
+  syncServiceTest();
 }

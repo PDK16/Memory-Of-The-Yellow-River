@@ -11,6 +11,10 @@
     {
       "name": "TestAbility_label",
       "value": "test label"
+    },
+    {
+      "name": "distributed_datasync_reason",
+      "value": "跨设备同步收藏与笔记数据"
     }
   ]
 }
