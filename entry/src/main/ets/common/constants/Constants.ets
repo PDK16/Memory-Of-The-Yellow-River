@@ -1,0 +1,34 @@
+export const ERAS: string[] = ['仰韶', '龙山', '夏商', '周', '汉唐', '宋'];
+
+export function eraColor(era: string): string {
+  if (era === '仰韶') {
+    return '#E53E3E';
+  }
+  if (era === '龙山') {
+    return '#DD6B20';
+  }
+  if (era === '夏商') {
+    return '#D69E2E';
+  }
+  if (era === '周') {
+    return '#38A169';
+  }
+  if (era === '汉唐') {
+    return '#3182CE';
+  }
+  if (era === '宋') {
+    return '#805AD5';
+  }
+  return '#8B5CF6';
+}
+
+export const COLOR_PRIMARY: string = '#8B5CF6';
+export const COLOR_TEXT_PRIMARY: string = '#111827';
+export const COLOR_TEXT_SECONDARY: string = '#6B7280';
+export const COLOR_TEXT_TERTIARY: string = '#9CA3AF';
+export const COLOR_CARD_BG: string = '#F9FAFB';
+export const COLOR_SELECTED: string = '#E8EEF9';
+export const COLOR_UNSELECTED: string = '#F2F4F7';
+export const COLOR_FAVORITE: string = '#F59E0B';
+export const COLOR_DEMO: string = '#D97706';
+export const COLOR_PAGE_BG: string = '#FFFFFF';

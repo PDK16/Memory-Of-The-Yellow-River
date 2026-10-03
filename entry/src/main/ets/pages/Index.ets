@@ -1,33 +1,134 @@
 import { router } from '@kit.ArkUI';
-import { RdbSpike } from '../spike/RdbSpike';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { DbHelper } from '../repository/DbHelper';
+import { SearchService } from '../services/SearchService';
+import { Site } from '../model/Site';
+import { SiteCard } from '../components/SiteCard';
+import { COLOR_PRIMARY, COLOR_TEXT_SECONDARY, COLOR_TEXT_TERTIARY } from '../common/constants/Constants';
+
+const TAG = 'HomePage';
+
+function goTo(route: string): void {
+  router.pushUrl({ url: route })
+    .catch((error: BusinessError) => {
+      hilog.error(0x0000, TAG, 'pushUrl %{public}s failed: %{public}s', route, JSON.stringify(error));
+    });
+}
 
 @Entry
 @Component
 struct Index {
-  @State spikeResult: string = 'Spike 未运行';
+  @State recommendSites: Site[] = [];
+  @State loadingDone: boolean = false;
+
+  aboutToAppear(): void {
+    DbHelper.getRdbStore(getContext(this))
+      .then((store) => {
+        const svc: SearchService = new SearchService(store);
+        return svc.filterSites({});
+      })
+      .then((sites: Site[]) => {
+        this.recommendSites = sites.slice(0, 5);
+        this.loadingDone = true;
+      })
+      .catch((error: BusinessError) => {
+        hilog.error(0x0000, TAG, 'load recommend failed: %{public}s', JSON.stringify(error));
+        this.loadingDone = true;
+      });
+  }
 
   build() {
-    Column({ space: 12 }) {
-      Text('黄河记忆 · Spike')
-        .fontSize(24)
-        .fontWeight(FontWeight.Bold)
-      Button('运行 RDB 分布式 Spike')
+    Scroll() {
+      Column() {
+        Text('黄河记忆')
+          .fontSize(28)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#111827')
+          .width('100%')
+        Text('黄河文化分布式数字档案')
+          .fontSize(13)
+          .fontColor(COLOR_TEXT_TERTIARY)
+          .width('100%')
+          .margin({ top: 4 })
+
+        Grid() {
+          GridItem() {
+            this.navCell('检索', 'pages/SearchPage')
+          }
+          GridItem() {
+            this.navCell('收藏', 'pages/CollectionPage')
+          }
+          GridItem() {
+            this.navCell('同步', 'pages/SyncPanelPage')
+          }
+          GridItem() {
+            this.navCell('图谱', 'pages/GraphPage')
+          }
+        }
+        .columnsTemplate('1fr 1fr')
+        .rowsTemplate('1fr 1fr')
+        .height(180)
         .width('100%')
-        .onClick(() => {
-          RdbSpike.run(getContext(this));
-          this.spikeResult = 'RDB Spike 已触发，结果见 hilog (TAG=RdbSpike)';
-        })
-      Button('打开 Component3D 验证页')
-        .width('100%')
-        .onClick(() => {
-          router.pushUrl({ url: 'pages/Spike3DPage' });
-        })
-      Text(this.spikeResult)
-        .fontSize(12)
-        .fontColor('#6B7280')
+        .margin({ top: 16 })
+
+        Button('进入 3D 数字孪生空间')
+          .width('100%')
+          .height(48)
+          .fontSize(16)
+          .backgroundColor(COLOR_PRIMARY)
+          .margin({ top: 16 })
+          .onClick(() => {
+            goTo('pages/TwinScenePage');
+          })
+
+        if (this.recommendSites.length > 0) {
+          Text('为你推荐')
+            .fontSize(18)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#111827')
+            .width('100%')
+            .margin({ top: 24 })
+          List({ space: 10 }) {
+            ForEach(this.recommendSites, (site: Site) => {
+              ListItem() {
+                SiteCard({ site: site })
+              }
+            }, (site: Site) => site.id.toString())
+          }
+          .width('100%')
+          .margin({ top: 10 })
+        } else if (this.loadingDone) {
+          Text('暂无推荐，去检索发现遗址吧')
+            .fontSize(13)
+            .fontColor(COLOR_TEXT_SECONDARY)
+            .width('100%')
+            .margin({ top: 24 })
+        }
+      }
+      .padding(16)
+      .width('100%')
     }
-    .padding(16)
     .width('100%')
     .height('100%')
+    .scrollBar(BarState.Off)
+  }
+
+  @Builder
+  navCell(label: string, route: string) {
+    Column() {
+      Text(label)
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#111827')
+    }
+    .justifyContent(FlexAlign.Center)
+    .width('100%')
+    .height('100%')
+    .borderRadius(12)
+    .backgroundColor('#F9FAFB')
+    .onClick(() => {
+      goTo(route);
+    })
   }
 }
