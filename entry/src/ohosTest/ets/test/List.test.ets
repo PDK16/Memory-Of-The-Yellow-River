@@ -3,6 +3,7 @@ import geoJsonParserTest from './GeoJsonParserTest';
 import siteRepositoryTest from './SiteRepositoryTest';
 import userDataRepositoryTest from './UserDataRepositoryTest';
 import searchServiceTest from './SearchServiceTest';
+import recommendServiceTest from './RecommendServiceTest';
 
 export default function testsuite() {
   abilityTest();
@@ -10,4 +11,5 @@ export default function testsuite() {
   siteRepositoryTest();
   userDataRepositoryTest();
   searchServiceTest();
+  recommendServiceTest();
 }

@@ -3,6 +3,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DbHelper } from '../repository/DbHelper';
 import { SearchService } from '../services/SearchService';
+import { RecommendService } from '../services/RecommendService';
 import { Site } from '../model/Site';
 import { SiteCard } from '../components/SiteCard';
 import { COLOR_PRIMARY, COLOR_TEXT_SECONDARY, COLOR_TEXT_TERTIARY } from '../common/constants/Constants';
@@ -23,19 +24,25 @@ struct Index {
   @State loadingDone: boolean = false;
 
   aboutToAppear(): void {
-    DbHelper.getRdbStore(getContext(this))
-      .then((store) => {
+    this.loadRecommend();
+  }
+
+  async loadRecommend(): Promise<void> {
+    try {
+      const store = await DbHelper.getRdbStore(getContext(this));
+      const recSvc: RecommendService = new RecommendService(store);
+      let sites: Site[] = await recSvc.getRecommendations(5);
+      if (sites.length === 0) {
         const svc: SearchService = new SearchService(store);
-        return svc.filterSites({});
-      })
-      .then((sites: Site[]) => {
-        this.recommendSites = sites.slice(0, 5);
-        this.loadingDone = true;
-      })
-      .catch((error: BusinessError) => {
-        hilog.error(0x0000, TAG, 'load recommend failed: %{public}s', JSON.stringify(error));
-        this.loadingDone = true;
-      });
+        const all: Site[] = await svc.filterSites({});
+        sites = all.slice(0, 5);
+      }
+      this.recommendSites = sites;
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, 'loadRecommend failed: %{public}s', JSON.stringify(err));
+    }
+    this.loadingDone = true;
   }
 
   build() {
