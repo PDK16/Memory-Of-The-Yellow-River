@@ -1,10 +1,11 @@
 import { router } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { DbHelper } from '../repository/DbHelper';
+import { DbHelper, SyncHolder } from '../repository/DbHelper';
 import { SiteRepository } from '../repository/SiteRepository';
 import { UserDataRepository } from '../repository/UserDataRepository';
 import { RecommendService } from '../services/RecommendService';
+import { SyncService } from '../services/SyncService';
 import { Site } from '../model/Site';
 import { Note } from '../model/Note';
 import { Tag } from '../model/Tag';
@@ -66,6 +67,25 @@ struct SiteDetailPage {
       return;
     }
     this.initAll();
+    this.subscribeNoteChanges();
+  }
+
+  subscribeNoteChanges(): void {
+    SyncHolder.get(getContext(this))
+      .then((svc: SyncService) => {
+        svc.onNoteChanged((): void => {
+          this.onRemoteNoteChanged();
+        });
+      })
+      .catch((error: BusinessError) => {
+        hilog.error(0x0000, TAG, 'subscribeNoteChanges failed: %{public}s', JSON.stringify(error));
+      });
+  }
+
+  async onRemoteNoteChanged(): Promise<void> {
+    await this.refreshUserData();
+    this.getUIContext().getPromptAction()
+      .showToast({ message: '笔记已更新为最新版本', duration: 2000 });
   }
 
   async initAll(): Promise<void> {

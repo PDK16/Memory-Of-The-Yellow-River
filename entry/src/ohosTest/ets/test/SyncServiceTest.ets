@@ -41,5 +41,19 @@ export default function syncServiceTest() {
       expect(fired).assertTrue();
       expect(svc.getSyncStatus().conflictCount).assertEqual(1);
     });
+
+    it('dataChange_remoteNoteUpdate_firesCallback', 0, async () => {
+      const svc: SyncService = new SyncService(await getTestStore());
+      let calls = 0;
+      svc.onNoteChanged((): void => {
+        calls++;
+      });
+      svc.simulateRemoteDataChange('notes', 5);
+      expect(calls).assertEqual(1);
+      expect(svc.getSyncStatus().conflictCount).assertEqual(1);
+      svc.simulateRemoteDataChange('favorites', 7);
+      expect(calls).assertEqual(1);
+      expect(svc.getSyncStatus().conflictCount).assertEqual(1);
+    });
   });
 }

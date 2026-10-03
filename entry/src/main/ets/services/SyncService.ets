@@ -22,9 +22,10 @@ export class SyncService {
   private pendingCount: number = 0;
   private conflictCount: number = 0;
   private noteChangedCb: (() => void) | undefined = undefined;
-  private dataChangeObserver: (devices: Array<string>) => void = (devices: Array<string>): void => {
-    this.onRemoteDataChange(devices);
-  };
+  private dataChangeObserver: (changes: Array<relationalStore.ChangeInfo>) => void =
+    (changes: Array<relationalStore.ChangeInfo>): void => {
+      this.onRemoteDataChange(changes);
+    };
   private netConn: connection.NetConnection | undefined = undefined;
 
   constructor(store: relationalStore.RdbStore) {
@@ -67,12 +68,16 @@ export class SyncService {
     }
   }
 
-  private onRemoteDataChange(devices: Array<string>): void {
-    hilog.info(0x0000, TAG, 'remote dataChange from %{public}d device(s)', devices.length);
-    for (let i = 0; i < devices.length; i++) {
-      if (!this.deviceList.includes(devices[i])) {
-        this.deviceList.push(devices[i]);
+  private onRemoteDataChange(changes: Array<relationalStore.ChangeInfo>): void {
+    hilog.info(0x0000, TAG, 'remote dataChange: %{public}s', JSON.stringify(changes));
+    let notesChanged = false;
+    for (let i = 0; i < changes.length; i++) {
+      if (changes[i].table === 'notes') {
+        notesChanged = true;
       }
+    }
+    if (!notesChanged) {
+      return;
     }
     this.conflictCount++;
     if (this.noteChangedCb !== undefined) {
@@ -128,10 +133,19 @@ export class SyncService {
 
   simulateRemoteNoteChange(noteId: number): void {
     hilog.info(0x0000, TAG, 'simulateRemoteNoteChange noteId=%{public}d', noteId);
-    this.conflictCount++;
-    if (this.noteChangedCb !== undefined) {
-      this.noteChangedCb();
-    }
+    this.simulateRemoteDataChange('notes', noteId);
+  }
+
+  simulateRemoteDataChange(table: string, rowId: number): void {
+    const info: relationalStore.ChangeInfo = {
+      table: table,
+      type: relationalStore.ChangeType.DATA_CHANGE,
+      inserted: [],
+      updated: [rowId],
+      deleted: []
+    };
+    const changes: Array<relationalStore.ChangeInfo> = [info];
+    this.onRemoteDataChange(changes);
   }
 
   dispose(): void {

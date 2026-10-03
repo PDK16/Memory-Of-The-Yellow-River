@@ -49,6 +49,26 @@ export default function userDataRepositoryTest() {
       expect(notes.length).assertEqual(2);
     });
 
+    it('updateNote_refreshesUpdatedAt', 0, async () => {
+      const repo: UserDataRepository =
+        new UserDataRepository(await getTestStore());
+      const created: Note = await repo.addNote(3, 'v1');
+      await sleep(10);
+      await repo.updateNote(created.id, 'v2');
+      const notes: Note[] = await repo.listNotesBySite(3);
+      let updated: Note | undefined = undefined;
+      for (let i = 0; i < notes.length; i++) {
+        if (notes[i].id === created.id) {
+          updated = notes[i];
+        }
+      }
+      expect(updated !== undefined).assertTrue();
+      if (updated !== undefined) {
+        expect(updated.content).assertEqual('v2');
+        expect(updated.updatedAt > created.updatedAt).assertTrue();
+      }
+    });
+
     it('bindTag_thenListByTag_hits', 0, async () => {
       const repo: UserDataRepository =
         new UserDataRepository(await getTestStore());
