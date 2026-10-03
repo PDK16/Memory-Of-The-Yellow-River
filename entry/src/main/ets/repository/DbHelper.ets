@@ -85,24 +85,42 @@ const DDL: string[] = [
 ];
 
 export class DbHelper {
-  private static store: relationalStore.RdbStore | undefined = undefined;
-  private static testStore: relationalStore.RdbStore | undefined = undefined;
+  private static storePromise: Promise<relationalStore.RdbStore> | undefined = undefined;
+  private static testStorePromise: Promise<relationalStore.RdbStore> | undefined = undefined;
 
-  public static async getRdbStore(context: common.Context): Promise<relationalStore.RdbStore> {
-    const existing: relationalStore.RdbStore | undefined = DbHelper.store;
+  public static getRdbStore(context: common.Context): Promise<relationalStore.RdbStore> {
+    const existing: Promise<relationalStore.RdbStore> | undefined = DbHelper.storePromise;
     if (existing !== undefined) {
       return existing;
     }
-    const created: relationalStore.RdbStore = await DbHelper.createStore(context, DB_NAME);
-    DbHelper.store = created;
+    const created: Promise<relationalStore.RdbStore> = DbHelper.createStore(context, DB_NAME);
+    DbHelper.storePromise = created;
+    created.catch((): void => {
+      if (DbHelper.storePromise === created) {
+        DbHelper.storePromise = undefined;
+      }
+    });
     return created;
   }
 
-  public static async getTestStore(context: common.Context): Promise<relationalStore.RdbStore> {
-    const existing: relationalStore.RdbStore | undefined = DbHelper.testStore;
+  public static getTestStore(context: common.Context): Promise<relationalStore.RdbStore> {
+    const existing: Promise<relationalStore.RdbStore> | undefined = DbHelper.testStorePromise;
     if (existing !== undefined) {
       return existing;
     }
+    const created: Promise<relationalStore.RdbStore> =
+      DbHelper.deleteTestStore(context).then((): Promise<relationalStore.RdbStore> =>
+        DbHelper.createStore(context, TEST_DB_NAME));
+    DbHelper.testStorePromise = created;
+    created.catch((): void => {
+      if (DbHelper.testStorePromise === created) {
+        DbHelper.testStorePromise = undefined;
+      }
+    });
+    return created;
+  }
+
+  private static async deleteTestStore(context: common.Context): Promise<void> {
     try {
       const config: relationalStore.StoreConfig = {
         name: TEST_DB_NAME,
@@ -112,9 +130,6 @@ export class DbHelper {
     } catch (error) {
       hilog.warn(0x0000, TAG, 'deleteStore skipped: %{public}s', JSON.stringify(error));
     }
-    const created: relationalStore.RdbStore = await DbHelper.createStore(context, TEST_DB_NAME);
-    DbHelper.testStore = created;
-    return created;
   }
 
   private static async createStore(context: common.Context,
@@ -213,14 +228,20 @@ export class DbHelper {
 }
 
 export class SyncHolder {
-  private static instance: SyncService | undefined = undefined;
+  private static instancePromise: Promise<SyncService> | undefined = undefined;
   private static pendingBeforeInit: number = 0;
 
-  public static async get(context: common.Context): Promise<SyncService> {
-    const existing: SyncService | undefined = SyncHolder.instance;
+  public static get(context: common.Context): Promise<SyncService> {
+    const existing: Promise<SyncService> | undefined = SyncHolder.instancePromise;
     if (existing !== undefined) {
       return existing;
     }
+    const created: Promise<SyncService> = SyncHolder.create(context);
+    SyncHolder.instancePromise = created;
+    return created;
+  }
+
+  private static async create(context: common.Context): Promise<SyncService> {
     const store: relationalStore.RdbStore = await DbHelper.getRdbStore(context);
     const svc: SyncService = new SyncService(store);
     await svc.init();
@@ -229,14 +250,16 @@ export class SyncHolder {
       svc.notifyLocalChange();
     }
     SyncHolder.pendingBeforeInit = 0;
-    SyncHolder.instance = svc;
     return svc;
   }
 
   public static notifyLocalChange(): void {
-    const svc: SyncService | undefined = SyncHolder.instance;
-    if (svc !== undefined) {
-      svc.notifyLocalChange();
+    const promise: Promise<SyncService> | undefined = SyncHolder.instancePromise;
+    if (promise !== undefined) {
+      promise.then((svc: SyncService): void => {
+        svc.notifyLocalChange();
+      }).catch((): void => {
+      });
       return;
     }
     SyncHolder.pendingBeforeInit++;

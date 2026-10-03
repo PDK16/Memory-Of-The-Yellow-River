@@ -24,7 +24,7 @@
 
 | 编号 | 验收项 | 结果 | 依据 |
 |---|---|---|---|
-| B-01 | 3D 孪生场景 | 通过（占位模型） | Component3D 加载 scene/yellow_river.glb（程序化低模 ~60 面）；点位按年代着色在时空轴/图例/点位 chips 与 2D 降级视图呈现 |
+| B-01 | 3D 孪生场景 | 通过（占位模型） | Component3D 加载 scene/yellow_river.glb（程序化低模 21KB：起伏地形网格 + 河岸带 + 河道 + 35 遗址方位柱，坐标取自 sites_seed.json）；点位交互由时空轴/图例/点位 chips 与 2D 降级视图呈现 |
 | B-02 | 时空轴线 | 通过 | 年代 chips（全部+仰韶…宋）setTimeEra 高亮过滤；setTimeEra_filtersVisibleMarkers 绿 |
 | B-03 | 沉浸漫游 | 通过 | 「沉浸漫游」沿 buildFlyPath（河道折线+点位）推进，途经遗址暂停并显示介绍；buildFlyPath_includesMarkers 绿 |
 | B-04 | 点位→详情联动 | 通过 | 2D Canvas 点位点击命中检测跳详情；3D 模式点位 chips 跳详情 |
@@ -39,16 +39,17 @@
 |---|---|---|---|
 | C-01 | 纯北向 | 通过 | 工程无 C++/驱动代码（BuildNativeWithCmake 空任务），HAP 可安装模拟器（127.0.0.1:5555 已验证） |
 | C-02 | API 12+ | 通过 | compileSdkVersion 12；使用 @kit.* Kit 化导入；getContext/router.back 等仅有 deprecation WARN（无废弃 API 阻塞） |
-| C-03 | 包体积 | 通过 | entry-default-signed.hap ≈ 0.9MB（<80MB）；3D 资源 ≈ 2.6KB（<15MB） |
-| C-04 | 性能 | 通过 | 全量数据 35 条（ForEach 可接受，无需 LazyForEach）；glb 60 面；推荐为单次 SQL 聚合+内存计算（<50ms 量级）；模拟器实测页面切换流畅 |
+| C-03 | 包体积 | 通过 | entry-default-signed.hap ≈ 0.9MB（<80MB）；3D 资源 ≈ 21KB（<15MB） |
+| C-04 | 性能 | 通过 | 全量数据 35 条（ForEach 可接受，无需 LazyForEach）；glb 约 4.2k 面低模；推荐为单次 SQL 聚合+内存计算（<50ms 量级）；模拟器实测页面切换流畅 |
 | C-05 | 版权合规 | 通过 | resources/rawfile/credits.json 归档（数据/geojson/glb 来源与许可逐项） |
 | C-06 | 崩溃回归 | 通过 | 全量 48 测试 + 模拟器安装启动 + 各页面跳转无崩溃、无 ANR |
 
 ## 裁剪与降级说明（记录在案）
 
-1. **3D 点位注入**：Component3D 自动场景模式不支持程序化注入 35 个 marker 网格，点位可视化由「时空轴 chips + 点位 chips + 年代图例」承载，场景加载失败时降级 2D Canvas 拓扑（含点位点击跳详情），任何环境可演示。
+1. **3D 点位注入**：Component3D 自动场景模式不支持程序化注入 35 个 marker 网格，点位可视化由「时空轴 chips + 点位 chips + 年代图例」承载，场景加载失败时降级 2D Canvas 拓扑（含点位点击跳详情），任何环境可演示。占位模型 v2（gen-river-glb.ps1）以 35 个陶土色方位柱在 3D 视口内标示遗址实际位置。
 2. **分布式双机演示**：单机开发环境下 setDistributedTables/sync 报 14800000（无对端节点）属预期，被 try/catch 吞掉；演示走 DevSyncMock 路径（D3 决策），真实组网需第二台设备现场验证。
 3. **Spike3DPage**：T00 技术验证页保留（spike glb 696B），不进入主流程。
+4. **已修复（m3 后复验）**：DbHelper.getRdbStore / SyncHolder.get 存在检查后置位竞态，并发初始化会导致 sites 双重播种（设备上曾出现 70 行）。已改为 Promise 缓存共享单次初始化，并以 `bm clean -d` 清理设备脏数据，复验 seeded=35。
 
 ## 发布门禁核对
 
