@@ -1,0 +1,30 @@
+{
+  "version": "1.0.0",
+  "generatedAt": "2026-10-03",
+  "resources": [
+    {
+      "path": "resources/rawfile/sites_seed.json",
+      "source": "项目团队整理（公开考古资料汇编）",
+      "license": "CC BY 4.0",
+      "note": "35 处黄河流域河南段遗址基础数据：名称/年代/类型/城市/经纬度/简介/考古/事件/诗词/文旅，人工整理，仅用于赛事演示"
+    },
+    {
+      "path": "resources/rawfile/geo/yellow_river.geojson",
+      "source": "公开地理数据整理简化",
+      "license": "CC BY 4.0",
+      "note": "黄河河南段干流示意折线（16 个控制点），用于 2D 拓扑投影与漫游路径，非精确测绘数据"
+    },
+    {
+      "path": "resources/rawfile/scene/yellow_river.glb",
+      "source": "scripts/gen-river-glb.ps1 程序化生成",
+      "license": "MIT",
+      "note": "占位低模（地面四边形 + 河流条带，约 60 面，2KB），场景加载失败时自动降级为 2D Canvas 拓扑"
+    },
+    {
+      "path": "resources/rawfile/spike/spike_triangle.glb",
+      "source": "T00 技术验证程序化生成",
+      "license": "MIT",
+      "note": "Component3D 加载验证用三角形模型，仅 Spike3DPage 使用"
+    }
+  ]
+}
