@@ -1,25 +1,305 @@
 import { router } from '@kit.ArkUI';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { DbHelper } from '../repository/DbHelper';
+import { SiteRepository, SiteFilters } from '../repository/SiteRepository';
+import { ThemeRepository } from '../repository/ThemeRepository';
+import { Site } from '../model/Site';
+import { ThemeNode, ThemeEdge } from '../model/Theme';
+import { KnowledgeGraphCanvas } from '../components/KnowledgeGraphCanvas';
+import {
+  COLOR_PRIMARY,
+  COLOR_SELECTED,
+  COLOR_TEXT_PRIMARY,
+  COLOR_TEXT_SECONDARY,
+  COLOR_TEXT_TERTIARY,
+  COLOR_UNSELECTED
+} from '../common/constants/Constants';
+
+const TAG = 'GraphPage';
 
 @Entry
 @Component
 struct GraphPage {
-  build() {
-    Column({ space: 16 }) {
-      Text('文化主题图谱')
-        .fontSize(22)
-        .fontWeight(FontWeight.Bold)
-        .fontColor('#111827')
-      Text('建设中，即将上线')
-        .fontSize(14)
-        .fontColor('#6B7280')
-      Button('返回')
-        .backgroundColor('#8B5CF6')
-        .onClick(() => {
-          router.back();
-        })
+  @State themes: ThemeNode[] = [];
+  @State edges: ThemeEdge[] = [];
+  @State sites: Site[] = [];
+  @State newThemeName: string = '';
+  @State selectedThemeId: number = 0;
+  @State loading: boolean = true;
+
+  aboutToAppear(): void {
+    this.refreshAll();
+  }
+
+  async refreshAll(): Promise<void> {
+    await this.refreshSites();
+    await this.refreshGraph();
+    this.loading = false;
+  }
+
+  async refreshSites(): Promise<void> {
+    try {
+      const store = await DbHelper.getRdbStore(getContext(this));
+      const repo: SiteRepository = new SiteRepository(store);
+      const filters: SiteFilters = {};
+      this.sites = await repo.querySites(filters);
+    } catch (error) {
+      hilog.error(0x0000, TAG, 'refreshSites failed: %{public}s', JSON.stringify(error));
     }
-    .justifyContent(FlexAlign.Center)
+  }
+
+  async refreshGraph(): Promise<void> {
+    try {
+      const store = await DbHelper.getRdbStore(getContext(this));
+      const repo: ThemeRepository = new ThemeRepository(store);
+      const graph = await repo.getThemeGraph();
+      this.themes = graph.themes;
+      this.edges = graph.edges;
+      if (this.selectedThemeId !== 0) {
+        let stillExists = false;
+        for (let i = 0; i < this.themes.length; i++) {
+          if (this.themes[i].id === this.selectedThemeId) {
+            stillExists = true;
+          }
+        }
+        if (!stillExists) {
+          this.selectedThemeId = 0;
+        }
+      }
+    } catch (error) {
+      hilog.error(0x0000, TAG, 'refreshGraph failed: %{public}s', JSON.stringify(error));
+    }
+  }
+
+  async addNewTheme(): Promise<void> {
+    const name: string = this.newThemeName.trim();
+    if (name === '') {
+      return;
+    }
+    try {
+      const store = await DbHelper.getRdbStore(getContext(this));
+      const repo: ThemeRepository = new ThemeRepository(store);
+      const theme = await repo.addTheme(name, '');
+      this.newThemeName = '';
+      this.selectedThemeId = theme.id;
+      await this.refreshGraph();
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, 'addNewTheme failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  async deleteTheme(themeId: number): Promise<void> {
+    try {
+      const store = await DbHelper.getRdbStore(getContext(this));
+      const repo: ThemeRepository = new ThemeRepository(store);
+      await repo.deleteTheme(themeId);
+      if (this.selectedThemeId === themeId) {
+        this.selectedThemeId = 0;
+      }
+      await this.refreshGraph();
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, 'deleteTheme failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  async toggleSite(siteId: number): Promise<void> {
+    if (this.selectedThemeId === 0) {
+      return;
+    }
+    try {
+      const store = await DbHelper.getRdbStore(getContext(this));
+      const repo: ThemeRepository = new ThemeRepository(store);
+      let bound = false;
+      for (let i = 0; i < this.edges.length; i++) {
+        if (this.edges[i].themeId === this.selectedThemeId && this.edges[i].siteId === siteId) {
+          bound = true;
+        }
+      }
+      if (bound) {
+        await repo.unbindSiteFromTheme(this.selectedThemeId, siteId);
+      } else {
+        await repo.bindSiteToTheme(this.selectedThemeId, siteId);
+      }
+      await this.refreshGraph();
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, 'toggleSite failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  private siteName(siteId: number): string {
+    for (let i = 0; i < this.sites.length; i++) {
+      if (this.sites[i].id === siteId) {
+        return this.sites[i].name;
+      }
+    }
+    return '遗址' + siteId.toString();
+  }
+
+  private boundSiteIds(themeId: number): number[] {
+    const ids: number[] = [];
+    for (let i = 0; i < this.edges.length; i++) {
+      if (this.edges[i].themeId === themeId) {
+        ids.push(this.edges[i].siteId);
+      }
+    }
+    return ids;
+  }
+
+  build() {
+    Scroll() {
+      Column({ space: 12 }) {
+        Row({ space: 12 }) {
+          Text('返回')
+            .fontSize(14)
+            .fontColor(COLOR_TEXT_PRIMARY)
+            .onClick(() => {
+              router.back();
+            })
+          Text('黄河知识图谱')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(COLOR_TEXT_PRIMARY)
+            .layoutWeight(1)
+        }
+        .width('100%')
+
+        Row({ space: 10 }) {
+          TextInput({ placeholder: '新建主题，如「彩陶之路」', text: this.newThemeName })
+            .layoutWeight(1)
+            .height(38)
+            .fontSize(13)
+            .backgroundColor(COLOR_UNSELECTED)
+            .borderRadius(8)
+            .onChange((value: string): void => {
+              this.newThemeName = value;
+            })
+          Text('创建')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(COLOR_PRIMARY)
+            .onClick(() => {
+              this.addNewTheme();
+            })
+        }
+        .width('100%')
+
+        KnowledgeGraphCanvas({
+          themes: this.themes,
+          edges: this.edges,
+          sites: this.sites
+        })
+          .width('100%')
+          .borderRadius(12)
+          .backgroundColor('#FFFFFF')
+
+        if (this.themes.length === 0) {
+          Text(this.loading ? '加载中…' : '暂无主题，先创建一个吧')
+            .fontSize(13)
+            .fontColor(COLOR_TEXT_TERTIARY)
+            .width('100%')
+            .textAlign(TextAlign.Center)
+            .padding(16)
+        } else {
+          ForEach(this.themes, (theme: ThemeNode) => {
+            Column({ space: 8 }) {
+              Row({ space: 10 }) {
+                Text(theme.name)
+                  .fontSize(15)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.selectedThemeId === theme.id ? COLOR_PRIMARY : COLOR_TEXT_PRIMARY)
+                  .layoutWeight(1)
+                Text(`${theme.count} 处遗址`)
+                  .fontSize(12)
+                  .fontColor(COLOR_TEXT_SECONDARY)
+                Text('删除')
+                  .fontSize(12)
+                  .fontColor('#DC2626')
+                  .onClick(() => {
+                    this.deleteTheme(theme.id);
+                  })
+              }
+              .width('100%')
+              .onClick(() => {
+                this.selectedThemeId = theme.id;
+              })
+
+              if (this.boundSiteIds(theme.id).length === 0) {
+                Text('尚未绑定遗址')
+                  .fontSize(12)
+                  .fontColor(COLOR_TEXT_TERTIARY)
+              } else {
+                Flex({ wrap: FlexWrap.Wrap }) {
+                  ForEach(this.boundSiteIds(theme.id).slice(0, 10), (siteId: number) => {
+                    Text(this.siteName(siteId))
+                      .fontSize(12)
+                      .fontColor(COLOR_TEXT_SECONDARY)
+                      .backgroundColor(COLOR_UNSELECTED)
+                      .borderRadius(12)
+                      .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+                      .margin({ right: 6, bottom: 6 })
+                      .onClick(() => {
+                        router.pushUrl({ url: `pages/SiteDetailPage?siteId=${siteId}` })
+                          .catch((error: BusinessError) => {
+                            hilog.error(0x0000, TAG, 'pushUrl failed: %{public}s',
+                              JSON.stringify(error));
+                          });
+                      })
+                  }, (siteId: number) => theme.id.toString() + '_' + siteId.toString())
+                }
+                .width('100%')
+              }
+
+              if (this.selectedThemeId === theme.id) {
+                Divider().color('#E5E7EB')
+                Text('点选下方遗址，加入该主题（再点一次移除）')
+                  .fontSize(11)
+                  .fontColor(COLOR_TEXT_TERTIARY)
+                  .width('100%')
+              }
+            }
+            .alignItems(HorizontalAlign.Start)
+            .padding(14)
+            .borderRadius(12)
+            .backgroundColor(this.selectedThemeId === theme.id ? COLOR_SELECTED : '#F9FAFB')
+            .width('100%')
+          }, (theme: ThemeNode) => theme.id.toString())
+        }
+
+        if (this.selectedThemeId !== 0) {
+          Text('全部遗址')
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(COLOR_TEXT_PRIMARY)
+            .width('100%')
+          Flex({ wrap: FlexWrap.Wrap }) {
+            ForEach(this.sites, (site: Site) => {
+              Text(site.name)
+                .fontSize(12)
+                .fontColor(this.boundSiteIds(this.selectedThemeId).includes(site.id)
+                  ? COLOR_PRIMARY : COLOR_TEXT_SECONDARY)
+                .backgroundColor(this.boundSiteIds(this.selectedThemeId).includes(site.id)
+                  ? COLOR_SELECTED : COLOR_UNSELECTED)
+                .borderRadius(12)
+                .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+                .margin({ right: 6, bottom: 6 })
+                .onClick(() => {
+                  this.toggleSite(site.id);
+                })
+            }, (site: Site) => 'all_' + site.id.toString() + '_' +
+              this.boundSiteIds(this.selectedThemeId).includes(site.id).toString())
+          }
+          .width('100%')
+        }
+      }
+      .padding(16)
+      .width('100%')
+    }
     .width('100%')
     .height('100%')
+    .scrollBar(BarState.Off)
   }
 }

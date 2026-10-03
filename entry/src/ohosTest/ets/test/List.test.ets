@@ -8,6 +8,7 @@ import syncServiceTest from './SyncServiceTest';
 import devSyncMockTest from './DevSyncMockTest';
 import backupServiceTest from './BackupServiceTest';
 import twinServiceTest from './TwinServiceTest';
+import themeRepositoryTest from './ThemeRepositoryTest';
 
 export default function testsuite() {
   abilityTest();
@@ -20,4 +21,5 @@ export default function testsuite() {
   devSyncMockTest();
   backupServiceTest();
   twinServiceTest();
+  themeRepositoryTest();
 }

@@ -57,6 +57,18 @@ export class ThemeRepository {
     }
   }
 
+  async unbindSiteFromTheme(themeId: number, siteId: number): Promise<void> {
+    try {
+      const predicates: relationalStore.RdbPredicates =
+        new relationalStore.RdbPredicates('theme_sites');
+      predicates.equalTo('theme_id', themeId).and().equalTo('site_id', siteId);
+      await this.store.delete(predicates);
+    } catch (error) {
+      hilog.error(0x0000, TAG, 'unbindSiteFromTheme failed: %{public}s', JSON.stringify(error));
+      throw new Error('unbindSiteFromTheme failed');
+    }
+  }
+
   async getThemeGraph(): Promise<ThemeGraph> {
     const themeSql: string = 'SELECT t.id, t.name, COUNT(ts.site_id) AS cnt FROM themes t ' +
       'LEFT JOIN theme_sites ts ON ts.theme_id = t.id GROUP BY t.id, t.name ORDER BY t.id';
