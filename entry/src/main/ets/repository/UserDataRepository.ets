@@ -53,6 +53,10 @@ export class UserDataRepository {
     return found !== undefined;
   }
 
+  async getFavoriteBySite(siteId: number): Promise<FavoriteWithSite | undefined> {
+    return this.queryFavoriteBySite(siteId);
+  }
+
   async listFavorites(): Promise<FavoriteWithSite[]> {
     const sql: string = 'SELECT f.id AS fav_id, f.site_id, f.user_id, f.created_at, ' +
       'f.updated_at, s.id AS s_id FROM favorites f JOIN sites s ON s.id = f.site_id ' +

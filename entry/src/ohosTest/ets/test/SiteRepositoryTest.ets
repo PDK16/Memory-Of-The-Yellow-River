@@ -47,6 +47,30 @@ export default function siteRepositoryTest() {
       expect(site === undefined).assertTrue();
     });
 
+    it('getSiteById_validId_returnsFullFields', 0, async () => {
+      const repo: SiteRepository = await getRepo();
+      const all: Site[] = await repo.querySites({});
+      expect(all.length >= 1).assertTrue();
+      const first: Site = all[0];
+      const site: Site | undefined = await repo.getSiteById(first.id);
+      expect(site !== undefined).assertTrue();
+      if (site !== undefined) {
+        expect(site.id).assertEqual(first.id);
+        expect(site.name).assertEqual(first.name);
+        expect(site.era).assertEqual(first.era);
+        expect(site.type).assertEqual(first.type);
+        expect(site.city).assertEqual(first.city);
+        expect(site.lng).assertEqual(first.lng);
+        expect(site.lat).assertEqual(first.lat);
+        expect(site.intro).assertEqual(first.intro);
+        expect(site.archaeology).assertEqual(first.archaeology);
+        expect(site.events).assertEqual(first.events);
+        expect(site.poems).assertEqual(first.poems);
+        expect(site.tourism).assertEqual(first.tourism);
+        expect(site.images.length).assertEqual(first.images.length);
+      }
+    });
+
     it('getDistinct_city_includesExpected', 0, async () => {
       const repo: SiteRepository = await getRepo();
       const cities: string[] = await repo.getDistinct('city');

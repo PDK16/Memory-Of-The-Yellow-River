@@ -1,25 +1,453 @@
 import { router } from '@kit.ArkUI';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { DbHelper } from '../repository/DbHelper';
+import { SiteRepository } from '../repository/SiteRepository';
+import { UserDataRepository } from '../repository/UserDataRepository';
+import { RecommendService } from '../services/RecommendService';
+import { Site } from '../model/Site';
+import { Note } from '../model/Note';
+import { Tag } from '../model/Tag';
+import { FavoriteWithSite } from '../model/Favorite';
+import { CollapseSection } from '../components/CollapseSection';
+import {
+  COLOR_FAVORITE,
+  COLOR_PRIMARY,
+  COLOR_SELECTED,
+  COLOR_TEXT_SECONDARY,
+  COLOR_TEXT_TERTIARY,
+  COLOR_UNSELECTED,
+  eraColor
+} from '../common/constants/Constants';
+
+const TAG = 'SiteDetailPage';
+
+function pad(n: number): string {
+  return n < 10 ? '0' + n.toString() : n.toString();
+}
+
+function formatTime(ts: number): string {
+  const d: Date = new Date(ts);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function parseSiteIdFromParams(params: Object | undefined): number {
+  if (params === undefined || params === null) {
+    return -1;
+  }
+  const record: Record<string, Object> = params as Record<string, Object>;
+  const raw: Object | undefined = record['siteId'];
+  if (typeof raw === 'string') {
+    const n: number = Number(raw);
+    return Number.isNaN(n) ? -1 : n;
+  }
+  if (typeof raw === 'number') {
+    return raw;
+  }
+  return -1;
+}
 
 @Entry
 @Component
 struct SiteDetailPage {
-  build() {
-    Column({ space: 16 }) {
-      Text('遗址详情')
-        .fontSize(22)
-        .fontWeight(FontWeight.Bold)
-        .fontColor('#111827')
-      Text('建设中，即将上线')
-        .fontSize(14)
-        .fontColor('#6B7280')
-      Button('返回')
-        .backgroundColor('#8B5CF6')
-        .onClick(() => {
-          router.back();
-        })
+  @State siteId: number = -1;
+  @State site: Site | undefined = undefined;
+  @State loaded: boolean = false;
+  @State isFav: boolean = false;
+  @State favId: number = -1;
+  @State notes: Note[] = [];
+  @State tags: Tag[] = [];
+  @State boundTagIds: number[] = [];
+  @State noteInput: string = '';
+  @State expIntro: boolean = true;
+  @State expArch: boolean = false;
+  @State expEvents: boolean = false;
+  @State expPoems: boolean = false;
+  @State expTourism: boolean = false;
+  @State expNotes: boolean = true;
+  @State expTags: boolean = true;
+
+  aboutToAppear(): void {
+    this.siteId = parseSiteIdFromParams(router.getParams());
+    if (this.siteId <= 0) {
+      this.loaded = true;
+      return;
     }
-    .justifyContent(FlexAlign.Center)
+    this.initAll();
+  }
+
+  async initAll(): Promise<void> {
+    try {
+      const store = await DbHelper.getRdbStore(getContext(this));
+      const siteRepo: SiteRepository = new SiteRepository(store);
+      const recSvc: RecommendService = new RecommendService(store);
+      this.site = await siteRepo.getSiteById(this.siteId);
+      this.loaded = true;
+      if (this.site === undefined) {
+        return;
+      }
+      await recSvc.recordAction(this.siteId, 'view');
+      await this.refreshUserData();
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, 'initAll failed: %{public}s', JSON.stringify(err));
+      this.loaded = true;
+    }
+  }
+
+  async refreshUserData(): Promise<void> {
+    try {
+      const store = await DbHelper.getRdbStore(getContext(this));
+      const userRepo: UserDataRepository = new UserDataRepository(store);
+      const fav: FavoriteWithSite | undefined = await userRepo.getFavoriteBySite(this.siteId);
+      this.isFav = fav !== undefined;
+      this.favId = fav === undefined ? -1 : fav.favorite.id;
+      this.notes = await userRepo.listNotesBySite(this.siteId);
+      this.tags = await userRepo.listTags();
+      const bound: Tag[] = this.favId > 0 ? await userRepo.listTagsByFavorite(this.favId) : [];
+      const ids: number[] = [];
+      for (let i = 0; i < bound.length; i++) {
+        ids.push(bound[i].id);
+      }
+      this.boundTagIds = ids;
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, 'refreshUserData failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  async toggleFavorite(): Promise<void> {
+    try {
+      const store = await DbHelper.getRdbStore(getContext(this));
+      const userRepo: UserDataRepository = new UserDataRepository(store);
+      const recSvc: RecommendService = new RecommendService(store);
+      if (this.isFav) {
+        await userRepo.removeFavorite(this.siteId);
+        this.isFav = false;
+        this.favId = -1;
+        this.boundTagIds = [];
+      } else {
+        const fav: FavoriteWithSite = await userRepo.addFavorite(this.siteId);
+        this.isFav = true;
+        this.favId = fav.favorite.id;
+        await recSvc.recordAction(this.siteId, 'favorite');
+      }
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, 'toggleFavorite failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  async saveNote(): Promise<void> {
+    const content: string = this.noteInput.trim();
+    if (content === '') {
+      return;
+    }
+    try {
+      const store = await DbHelper.getRdbStore(getContext(this));
+      const userRepo: UserDataRepository = new UserDataRepository(store);
+      await userRepo.addNote(this.siteId, content);
+      this.noteInput = '';
+      this.notes = await userRepo.listNotesBySite(this.siteId);
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, 'saveNote failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  async toggleTag(tagId: number): Promise<void> {
+    if (!this.isFav || this.favId <= 0) {
+      return;
+    }
+    try {
+      const store = await DbHelper.getRdbStore(getContext(this));
+      const userRepo: UserDataRepository = new UserDataRepository(store);
+      if (this.boundTagIds.includes(tagId)) {
+        await userRepo.unbindTagFromFavorite(this.favId, tagId);
+        this.boundTagIds = this.boundTagIds.filter((id: number): boolean => id !== tagId);
+      } else {
+        await userRepo.bindTagToFavorite(this.favId, tagId);
+        const next: number[] = this.boundTagIds.slice(0);
+        next.push(tagId);
+        this.boundTagIds = next;
+      }
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, 'toggleTag failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  build() {
+    Scroll() {
+      Column() {
+        Row() {
+          Text('←')
+            .fontSize(22)
+            .fontColor('#111827')
+            .onClick(() => {
+              router.back();
+            })
+          Text('遗址详情')
+            .fontSize(16)
+            .fontColor(COLOR_TEXT_SECONDARY)
+            .margin({ left: 12 })
+        }
+        .width('100%')
+
+        if (this.site === undefined) {
+          Column({ space: 14 }) {
+            Text(this.loaded ? '未找到该遗址' : '加载中…')
+              .fontSize(18)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#111827')
+            if (this.loaded) {
+              Text('该遗址不存在或已下线')
+                .fontSize(13)
+                .fontColor(COLOR_TEXT_TERTIARY)
+              Button('返回')
+                .backgroundColor(COLOR_PRIMARY)
+                .margin({ top: 8 })
+                .onClick(() => {
+                  router.back();
+                })
+            }
+          }
+          .width('100%')
+          .margin({ top: 120 })
+        } else {
+          Row() {
+            Text(this.site.era)
+              .fontSize(11)
+              .fontColor('#FFFFFF')
+              .backgroundColor(eraColor(this.site.era))
+              .borderRadius(4)
+              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+            Text(this.site.name)
+              .fontSize(24)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#111827')
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .margin({ left: 8 })
+              .layoutWeight(1)
+          }
+          .width('100%')
+          .margin({ top: 16 })
+
+          Text(`${this.site.city} · ${this.site.type} · ${this.site.lng.toFixed(3)}, ${this.site.lat.toFixed(3)}`)
+            .fontSize(12)
+            .fontColor(COLOR_TEXT_SECONDARY)
+            .width('100%')
+            .margin({ top: 6 })
+
+          Button(this.isFav ? '★ 已收藏' : '☆ 收藏')
+            .width('100%')
+            .height(44)
+            .fontSize(16)
+            .backgroundColor(this.isFav ? COLOR_FAVORITE : COLOR_PRIMARY)
+            .margin({ top: 16 })
+            .onClick(() => {
+              this.toggleFavorite();
+            })
+
+          Column() {
+            CollapseSection({
+              title: '图文简介',
+              expanded: this.expIntro,
+              onToggle: (): void => {
+                this.expIntro = !this.expIntro;
+              },
+              content: (): void => {
+                this.sectionIntro()
+              }
+            })
+            CollapseSection({
+              title: '考古发现',
+              expanded: this.expArch,
+              onToggle: (): void => {
+                this.expArch = !this.expArch;
+              },
+              content: (): void => {
+                this.sectionArch()
+              }
+            })
+            CollapseSection({
+              title: '历史事件',
+              expanded: this.expEvents,
+              onToggle: (): void => {
+                this.expEvents = !this.expEvents;
+              },
+              content: (): void => {
+                this.sectionEvents()
+              }
+            })
+            CollapseSection({
+              title: '诗词歌赋',
+              expanded: this.expPoems,
+              onToggle: (): void => {
+                this.expPoems = !this.expPoems;
+              },
+              content: (): void => {
+                this.sectionPoems()
+              }
+            })
+            CollapseSection({
+              title: '文旅信息',
+              expanded: this.expTourism,
+              onToggle: (): void => {
+                this.expTourism = !this.expTourism;
+              },
+              content: (): void => {
+                this.sectionTourism()
+              }
+            })
+            CollapseSection({
+              title: '我的笔记',
+              expanded: this.expNotes,
+              onToggle: (): void => {
+                this.expNotes = !this.expNotes;
+              },
+              content: (): void => {
+                this.sectionNotes()
+              }
+            })
+            CollapseSection({
+              title: '标签',
+              expanded: this.expTags,
+              onToggle: (): void => {
+                this.expTags = !this.expTags;
+              },
+              content: (): void => {
+                this.sectionTags()
+              }
+            })
+          }
+          .width('100%')
+          .margin({ top: 16 })
+        }
+      }
+      .padding(16)
+      .width('100%')
+    }
     .width('100%')
     .height('100%')
+    .scrollBar(BarState.Off)
+  }
+
+  @Builder
+  sectionIntro() {
+    Text(this.site === undefined ? '' : this.site.intro)
+      .fontSize(14)
+      .fontColor(COLOR_TEXT_SECONDARY)
+      .lineHeight(22)
+  }
+
+  @Builder
+  sectionArch() {
+    Text(this.site === undefined ? '' : this.site.archaeology)
+      .fontSize(14)
+      .fontColor(COLOR_TEXT_SECONDARY)
+      .lineHeight(22)
+  }
+
+  @Builder
+  sectionEvents() {
+    Text(this.site === undefined ? '' : this.site.events)
+      .fontSize(14)
+      .fontColor(COLOR_TEXT_SECONDARY)
+      .lineHeight(22)
+  }
+
+  @Builder
+  sectionPoems() {
+    Text(this.site === undefined ? '' : this.site.poems)
+      .fontSize(14)
+      .fontColor(COLOR_TEXT_SECONDARY)
+      .lineHeight(22)
+  }
+
+  @Builder
+  sectionTourism() {
+    Text(this.site === undefined ? '' : this.site.tourism)
+      .fontSize(14)
+      .fontColor(COLOR_TEXT_SECONDARY)
+      .lineHeight(22)
+  }
+
+  @Builder
+  sectionNotes() {
+    Column({ space: 10 }) {
+      Row({ space: 10 }) {
+        TextInput({ placeholder: '记录你的想法…', text: this.noteInput })
+          .layoutWeight(1)
+          .height(40)
+          .fontSize(14)
+          .backgroundColor(COLOR_UNSELECTED)
+          .borderRadius(8)
+          .onChange((value: string): void => {
+            this.noteInput = value;
+          })
+        Text('保存')
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(COLOR_PRIMARY)
+          .onClick(() => {
+            this.saveNote();
+          })
+      }
+      .width('100%')
+
+      if (this.notes.length === 0) {
+        Text('还没有笔记，写下第一条吧')
+          .fontSize(13)
+          .fontColor(COLOR_TEXT_TERTIARY)
+      }
+      ForEach(this.notes, (note: Note) => {
+        Column({ space: 4 }) {
+          Text(formatTime(note.updatedAt))
+            .fontSize(11)
+            .fontColor(COLOR_TEXT_TERTIARY)
+          Text(note.content)
+            .fontSize(14)
+            .fontColor('#111827')
+            .lineHeight(20)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width('100%')
+        .padding(10)
+        .backgroundColor('#FFFFFF')
+        .borderRadius(8)
+      }, (note: Note) => note.id.toString())
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  sectionTags() {
+    Column({ space: 8 }) {
+      if (!this.isFav) {
+        Text('收藏后可为该遗址绑定标签')
+          .fontSize(12)
+          .fontColor(COLOR_TEXT_TERTIARY)
+      }
+      Flex({ wrap: FlexWrap.Wrap }) {
+        ForEach(this.tags, (tag: Tag) => {
+          Text(tag.name)
+            .fontSize(13)
+            .fontColor(this.boundTagIds.includes(tag.id) ? COLOR_PRIMARY : COLOR_TEXT_SECONDARY)
+            .backgroundColor(this.boundTagIds.includes(tag.id) ? COLOR_SELECTED : COLOR_UNSELECTED)
+            .borderRadius(14)
+            .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+            .margin({ right: 8, bottom: 8 })
+            .onClick(() => {
+              this.toggleTag(tag.id);
+            })
+        }, (tag: Tag) => tag.id.toString() + (this.boundTagIds.includes(tag.id) ? '_on' : '_off'))
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
   }
 }
