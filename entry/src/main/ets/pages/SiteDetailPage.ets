@@ -13,6 +13,7 @@ import { FavoriteWithSite } from '../model/Favorite';
 import { CollapseSection } from '../components/CollapseSection';
 import { formatTime } from '../common/utils/TimeUtil';
 import {
+  COLOR_DANGER,
   COLOR_FAVORITE,
   COLOR_PRIMARY,
   COLOR_SELECTED,
@@ -164,6 +165,39 @@ struct SiteDetailPage {
     } catch (error) {
       const err = error as BusinessError;
       hilog.error(0x0000, TAG, 'saveNote failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  confirmDeleteNote(noteId: number): void {
+    AlertDialog.show({
+      title: '删除笔记',
+      message: '删除后不可恢复，确定删除这条笔记吗？',
+      primaryButton: {
+        value: '取消',
+        action: (): void => {
+        }
+      },
+      secondaryButton: {
+        value: '删除',
+        fontColor: COLOR_DANGER,
+        action: (): void => {
+          this.deleteNote(noteId);
+        }
+      }
+    });
+  }
+
+  async deleteNote(noteId: number): Promise<void> {
+    try {
+      const store = await DbHelper.getRdbStore(getContext(this));
+      const userRepo: UserDataRepository = new UserDataRepository(store);
+      await userRepo.deleteNote(noteId);
+      this.notes = await userRepo.listNotesBySite(this.siteId);
+      this.getUIContext().getPromptAction()
+        .showToast({ message: '笔记已删除', duration: 1500 });
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, 'deleteNote failed: %{public}s', JSON.stringify(err));
     }
   }
 
@@ -416,9 +450,19 @@ struct SiteDetailPage {
       }
       ForEach(this.notes, (note: Note) => {
         Column({ space: 4 }) {
-          Text(formatTime(note.updatedAt))
-            .fontSize(11)
-            .fontColor(COLOR_TEXT_TERTIARY)
+          Row() {
+            Text(formatTime(note.updatedAt))
+              .fontSize(11)
+              .fontColor(COLOR_TEXT_TERTIARY)
+              .layoutWeight(1)
+            Text('删除')
+              .fontSize(12)
+              .fontColor(COLOR_DANGER)
+              .onClick(() => {
+                this.confirmDeleteNote(note.id);
+              })
+          }
+          .width('100%')
           Text(note.content)
             .fontSize(14)
             .fontColor('#111827')

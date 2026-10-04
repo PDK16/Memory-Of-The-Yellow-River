@@ -30,5 +30,6 @@ export const COLOR_CARD_BG: string = '#F9FAFB';
 export const COLOR_SELECTED: string = '#E8EEF9';
 export const COLOR_UNSELECTED: string = '#F2F4F7';
 export const COLOR_FAVORITE: string = '#F59E0B';
+export const COLOR_DANGER: string = '#DC2626';
 export const COLOR_DEMO: string = '#D97706';
 export const COLOR_PAGE_BG: string = '#FFFFFF';
