@@ -24,6 +24,50 @@ interface ScoredSite {
   score: number;
 }
 
+interface EraGroup {
+  era: string;
+  sites: Site[];
+  topScore: number;
+}
+
+function diversifyByEra(scored: ScoredSite[], k: number): Site[] {
+  const groups: EraGroup[] = [];
+  for (let i = 0; i < scored.length; i++) {
+    const era: string = scored[i].site.era;
+    let group: EraGroup | undefined = undefined;
+    for (let j = 0; j < groups.length; j++) {
+      if (groups[j].era === era) {
+        group = groups[j];
+        break;
+      }
+    }
+    if (group === undefined) {
+      const next: EraGroup = { era: era, sites: [scored[i].site], topScore: scored[i].score };
+      groups.push(next);
+    } else {
+      group.sites.push(scored[i].site);
+    }
+  }
+  const limit: number = Math.max(1, Math.min(k, scored.length));
+  const result: Site[] = [];
+  let round = 0;
+  while (result.length < limit) {
+    let added: boolean = false;
+    for (let j = 0; j < groups.length && result.length < limit; j++) {
+      const sites: Site[] = groups[j].sites;
+      if (round < sites.length) {
+        result.push(sites[round]);
+        added = true;
+      }
+    }
+    if (!added) {
+      break;
+    }
+    round++;
+  }
+  return result;
+}
+
 function addWeight(list: FeatureWeight[], value: string, weight: number): void {
   for (let i = 0; i < list.length; i++) {
     if (list[i].value === value) {
@@ -152,9 +196,6 @@ export class RecommendService {
 
   async getRecommendations(k: number): Promise<Site[]> {
     const feature: UserFeature = await this.buildUserFeature();
-    if (feature.era === '' && feature.type === '' && feature.city === '') {
-      return [];
-    }
     const interacted: number[] = [];
     const rs: relationalStore.ResultSet =
       await this.store.querySql('SELECT DISTINCT site_id FROM behavior_logs', []);
@@ -173,16 +214,9 @@ export class RecommendService {
         continue;
       }
       const score: number = computeScore(feature, all[i]);
-      if (score > 0) {
-        scored.push({ site: all[i], score: score });
-      }
+      scored.push({ site: all[i], score: score });
     }
     scored.sort((a: ScoredSite, b: ScoredSite): number => b.score - a.score);
-    const limit: number = Math.max(1, Math.min(k, scored.length));
-    const result: Site[] = [];
-    for (let i = 0; i < limit; i++) {
-      result.push(scored[i].site);
-    }
-    return result;
+    return diversifyByEra(scored, k);
   }
 }

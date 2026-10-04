@@ -9,10 +9,17 @@ function getSvc(): Promise<RecommendService> {
 
 export default function recommendServiceTest() {
   describe('RecommendServiceTest', () => {
-    it('getRecommendations_noBehavior_returnsEmpty', 0, async () => {
+    it('getRecommendations_noBehavior_returnsDiverseEras', 0, async () => {
       const svc: RecommendService = await getSvc();
       const list: Site[] = await svc.getRecommendations(5);
-      expect(list.length).assertEqual(0);
+      expect(list.length).assertEqual(5);
+      const eras: string[] = [];
+      for (let i = 0; i < list.length; i++) {
+        if (!eras.includes(list[i].era)) {
+          eras.push(list[i].era);
+        }
+      }
+      expect(eras.length).assertEqual(list.length);
     });
 
     it('recordAction_unknownSite_doesNotThrow', 0, async () => {
@@ -22,15 +29,22 @@ export default function recommendServiceTest() {
       expect(list.length >= 0).assertTrue();
     });
 
-    it('recordAction_thenTopK_withinLimit', 0, async () => {
+    it('recordAction_thenTopK_diverseEras', 0, async () => {
       const svc: RecommendService = await getSvc();
       await svc.recordAction(1, 'view');
       const list: Site[] = await svc.getRecommendations(3);
       expect(list.length).assertEqual(3);
       for (let i = 0; i < list.length; i++) {
         expect(list[i].id !== 1).assertTrue();
-        expect(list[i].era).assertEqual('仰韶');
       }
+      expect(list[0].era).assertEqual('仰韶');
+      const eras: string[] = [];
+      for (let i = 0; i < list.length; i++) {
+        if (!eras.includes(list[i].era)) {
+          eras.push(list[i].era);
+        }
+      }
+      expect(eras.length).assertEqual(list.length);
     });
 
     it('recordAction_favorite_greaterWeight', 0, async () => {
