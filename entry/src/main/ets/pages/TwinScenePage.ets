@@ -7,6 +7,7 @@ import { SiteRepository, SiteFilters } from '../repository/SiteRepository';
 import { Site } from '../model/Site';
 import { TwinService, TwinMarker, FlyPoint } from '../services/TwinService';
 import { GeoPoint } from '../common/utils/GeoJsonParser';
+import { RouteUtil } from '../common/utils/RouteUtil';
 import {
   ERAS,
   eraColor,
@@ -232,10 +233,7 @@ struct TwinScenePage {
       const dx: number = s.x - x;
       const dy: number = s.y - y;
       if (dx * dx + dy * dy <= 24 * 24) {
-        router.pushUrl({ url: `pages/SiteDetailPage?siteId=${s.marker.siteId}` })
-          .catch((error: BusinessError) => {
-            hilog.error(0x0000, TAG, 'pushUrl failed: %{public}s', JSON.stringify(error));
-          });
+        RouteUtil.goSiteDetail(s.marker.siteId);
         return;
       }
     }
@@ -341,10 +339,7 @@ struct TwinScenePage {
               .borderRadius(12)
               .padding({ left: 10, right: 10, top: 5, bottom: 5 })
               .onClick(() => {
-                router.pushUrl({ url: `pages/SiteDetailPage?siteId=${m.siteId}` })
-                  .catch((error: BusinessError) => {
-                    hilog.error(0x0000, TAG, 'pushUrl failed: %{public}s', JSON.stringify(error));
-                  });
+                RouteUtil.goSiteDetail(m.siteId);
               })
           }, (m: TwinMarker) => m.siteId.toString())
         }

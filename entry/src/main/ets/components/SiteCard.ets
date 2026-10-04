@@ -1,10 +1,6 @@
-import { router } from '@kit.ArkUI';
-import { BusinessError } from '@kit.BasicServicesKit';
-import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Site } from '../model/Site';
 import { COLOR_CARD_BG, COLOR_TEXT_SECONDARY, COLOR_TEXT_TERTIARY, eraColor } from '../common/constants/Constants';
-
-const TAG = 'SiteCard';
+import { RouteUtil } from '../common/utils/RouteUtil';
 
 @Component
 export struct SiteCard {
@@ -51,10 +47,7 @@ export struct SiteCard {
     .backgroundColor(COLOR_CARD_BG)
     .width('100%')
     .onClick(() => {
-      router.pushUrl({ url: `pages/SiteDetailPage?siteId=${this.site.id}` })
-        .catch((error: BusinessError) => {
-          hilog.error(0x0000, TAG, 'pushUrl failed: %{public}s', JSON.stringify(error));
-        });
+      RouteUtil.goSiteDetail(this.site.id);
     })
   }
 }

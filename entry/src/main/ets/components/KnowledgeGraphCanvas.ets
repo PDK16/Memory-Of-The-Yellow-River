@@ -1,10 +1,6 @@
-import { router } from '@kit.ArkUI';
-import { BusinessError } from '@kit.BasicServicesKit';
-import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ThemeNode, ThemeEdge } from '../model/Theme';
 import { Site } from '../model/Site';
-
-const TAG = 'KnowledgeGraphCanvas';
+import { RouteUtil } from '../common/utils/RouteUtil';
 
 interface GraphNodePos {
   x: number;
@@ -126,10 +122,7 @@ export struct KnowledgeGraphCanvas {
       const dy: number = n.y - y;
       if (dx * dx + dy * dy <= (n.r + 4) * (n.r + 4)) {
         if (n.id > 0) {
-          router.pushUrl({ url: `pages/SiteDetailPage?siteId=${n.id}` })
-            .catch((error: BusinessError) => {
-              hilog.error(0x0000, TAG, 'pushUrl failed: %{public}s', JSON.stringify(error));
-            });
+          RouteUtil.goSiteDetail(n.id);
         }
         return;
       }

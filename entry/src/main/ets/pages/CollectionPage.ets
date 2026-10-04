@@ -6,6 +6,7 @@ import { UserDataRepository } from '../repository/UserDataRepository';
 import { FavoriteWithSite } from '../model/Favorite';
 import { Tag } from '../model/Tag';
 import { formatTime } from '../common/utils/TimeUtil';
+import { RouteUtil } from '../common/utils/RouteUtil';
 import {
   COLOR_PRIMARY,
   COLOR_SELECTED,
@@ -281,10 +282,7 @@ struct CollectionPage {
     .backgroundColor('#F9FAFB')
     .width('100%')
     .onClick(() => {
-      router.pushUrl({ url: `pages/SiteDetailPage?siteId=${item.favorite.site.id}` })
-        .catch((error: BusinessError) => {
-          hilog.error(0x0000, TAG, 'pushUrl failed: %{public}s', JSON.stringify(error));
-        });
+      RouteUtil.goSiteDetail(item.favorite.site.id);
     })
   }
 }

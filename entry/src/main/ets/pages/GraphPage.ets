@@ -7,6 +7,7 @@ import { ThemeRepository } from '../repository/ThemeRepository';
 import { Site } from '../model/Site';
 import { ThemeNode, ThemeEdge } from '../model/Theme';
 import { KnowledgeGraphCanvas } from '../components/KnowledgeGraphCanvas';
+import { RouteUtil } from '../common/utils/RouteUtil';
 import {
   COLOR_PRIMARY,
   COLOR_SELECTED,
@@ -242,11 +243,7 @@ struct GraphPage {
                       .padding({ left: 10, right: 10, top: 4, bottom: 4 })
                       .margin({ right: 6, bottom: 6 })
                       .onClick(() => {
-                        router.pushUrl({ url: `pages/SiteDetailPage?siteId=${siteId}` })
-                          .catch((error: BusinessError) => {
-                            hilog.error(0x0000, TAG, 'pushUrl failed: %{public}s',
-                              JSON.stringify(error));
-                          });
+                        RouteUtil.goSiteDetail(siteId);
                       })
                   }, (siteId: number) => theme.id.toString() + '_' + siteId.toString())
                 }
