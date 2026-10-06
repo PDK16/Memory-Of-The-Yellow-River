@@ -25,6 +25,18 @@
       "source": "T00 技术验证程序化生成",
       "license": "MIT",
       "note": "Component3D 加载验证用三角形模型，仅 Spike3DPage 使用"
+    },
+    {
+      "path": "resources/rawfile/site_images/",
+      "source": "各遗址官方网站及权威媒体：仰韶村国家考古遗址公园 yangshaosite.cn；函谷关历史文化旅游区 hanguguan.com.cn；龙门石窟 lmsk.cn；河南省人民政府/文物局/文旅厅 henan.gov.cn（含图床 img.henan.gov.cn、xcoss.henan.gov.cn）；洛阳市政府/文物局 ly.gov.cn（图床 oss.ly.gov.cn）；洛阳日报社洛阳网 lyd.com.cn；郑州市文物局 wwj.zhengzhou.gov.cn；开封市民政局 mzj.kaifeng.gov.cn；河南日报 rmfile.hnby.com.cn；大河网 oss.dahe.cn；中国网河南 henan.china.com.cn；山西网络广播电视台 sxrtv.com；微信公众号“濮阳地方文化”《厚重濮阳》系列（铁丘遗址现状照及转载《河南省濮阳市铁丘遗址2014年发掘简报》位置图/地层剖面图）",
+      "license": "各来源网站所有，仅用于非商业赛事学习演示（合理使用）",
+      "note": "遗址详情页轮播照片（35 站全部有图，内容均为遗址本体/出土文物/遗址图件），命名 <siteId>_<n>.jpg/png，来源URL清单见 scripts/site-image-urls.json，经 scripts/fetch-site-images.ps1 下载、scripts/resize-site-images.ps1 压缩至约800px宽 JPEG 质量82，合计约6MB"
+    },
+    {
+      "path": "resources/rawfile/data_sources.json",
+      "source": "项目团队整理（与 credits.json、scripts/site-image-urls.json 同源）",
+      "license": "CC BY 4.0",
+      "note": "“数据来源”页面的展示数据：基础数据与遗址照片来源（已去重）"
     }
   ]
 }

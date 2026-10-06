@@ -36,6 +36,8 @@ struct TwinScenePage {
   @State visibleMarkers: TwinMarker[] = [];
   @State flying: boolean = false;
   @State flyText: string = '';
+  @State focusSiteId: number = -1;
+  @State focusName: string = '';
   private svc: TwinService = new TwinService();
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private canvasCtx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
@@ -44,6 +46,7 @@ struct TwinScenePage {
   private dwell: number = 0;
 
   aboutToAppear(): void {
+    this.focusSiteId = RouteUtil.parseSiteId(router.getParams());
     this.initData();
     this.probeScene();
   }
@@ -66,6 +69,9 @@ struct TwinScenePage {
       for (let i = 0; i < sites.length; i++) {
         this.svc.addSiteMarker(sites[i].id, sites[i].name, sites[i].era,
           sites[i].lng, sites[i].lat);
+        if (sites[i].id === this.focusSiteId) {
+          this.focusName = sites[i].name;
+        }
       }
       hilog.info(0x0000, TAG, 'markers=%{public}d', this.svc.markerCount());
     } catch (error) {
@@ -209,21 +215,32 @@ struct TwinScenePage {
     }
 
     this.screenMarkers = [];
-    ctx.font = '11px sans-serif';
     for (let i = 0; i < this.visibleMarkers.length; i++) {
       const m: TwinMarker = this.visibleMarkers[i];
       const x: number = scaleX(m.lng);
       const y: number = scaleY(m.lat);
+      const isFocus: boolean = m.siteId === this.focusSiteId;
+      const r: number = isFocus ? 12 : 8;
       this.screenMarkers.push({ x: x, y: y, marker: m });
+      ctx.font = isFocus ? 'bold 12px sans-serif' : '11px sans-serif';
       ctx.beginPath();
       ctx.fillStyle = eraColor(m.era);
-      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
+      if (isFocus) {
+        ctx.beginPath();
+        ctx.strokeStyle = COLOR_PRIMARY;
+        ctx.lineWidth = 3;
+        ctx.arc(x, y, 17, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+      }
       ctx.strokeStyle = '#FFFFFF';
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.fillStyle = '#374151';
-      ctx.fillText(m.name, x - 20, y + 20);
+      ctx.fillText(m.name, x - 20, y + (isFocus ? 22 : 20));
     }
   }
 
@@ -256,6 +273,16 @@ struct TwinScenePage {
           .layoutWeight(1)
       }
       .width('100%')
+
+      if (this.focusSiteId > 0 && this.focusName !== '') {
+        Text(`已定位：${this.focusName}`)
+          .fontSize(13)
+          .fontColor(COLOR_PRIMARY)
+          .backgroundColor(COLOR_SELECTED)
+          .borderRadius(12)
+          .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+          .alignSelf(ItemAlign.Start)
+      }
 
       Stack() {
         if (this.sceneChecked && this.sceneOk) {
@@ -334,14 +361,14 @@ struct TwinScenePage {
           ForEach(this.visibleMarkers, (m: TwinMarker) => {
             Text(m.name)
               .fontSize(12)
-              .fontColor(COLOR_TEXT_SECONDARY)
-              .backgroundColor(COLOR_UNSELECTED)
+              .fontColor(m.siteId === this.focusSiteId ? COLOR_PRIMARY : COLOR_TEXT_SECONDARY)
+              .backgroundColor(m.siteId === this.focusSiteId ? COLOR_SELECTED : COLOR_UNSELECTED)
               .borderRadius(12)
               .padding({ left: 10, right: 10, top: 5, bottom: 5 })
               .onClick(() => {
                 RouteUtil.goSiteDetail(m.siteId);
               })
-          }, (m: TwinMarker) => m.siteId.toString())
+          }, (m: TwinMarker) => m.siteId.toString() + (m.siteId === this.focusSiteId ? '_f' : ''))
         }
       }
       .scrollable(ScrollDirection.Horizontal)

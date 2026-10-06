@@ -1,0 +1,155 @@
+{
+  "_comment": "遗址照片来源清单。键=遗址ID(对应 sites_seed.json 顺序/自增id)，值=权威网站图片原始URL数组，顺序即 <siteId>_<n>.jpg 编号。运行 scripts\\fetch-site-images.ps1 可重新下载（已存在文件跳过）。新增照片需同步登记 credits.json。URL 必须来自已确认的官方页面（政府门户/文物局/文旅厅/官方媒体），禁止猜测。",
+  "1": [
+    "https://yangshaosite.cn/img/image_bowuguan.25a9ff5a.png",
+    "https://yangshaosite.cn/img/image_yizhigongyuan.ea3fc93b.png",
+    "https://yangshaosite.cn/img/guanyu_banner.c9db5bfd.png"
+  ],
+  "2": [
+    "https://img.henan.gov.cn/47f2991c5861e8bb423db4a9bdfb4017?q=100&w=1200",
+    "https://img.henan.gov.cn/51c2d6a5cb43846b978c06f1977ee0d5?q=100&w=1200"
+  ],
+  "3": [
+    "https://xcoss.henan.gov.cn/typtfile/img/20250520/77133bb54d484df9afbfeec365404a38.jpg",
+    "https://img.henan.gov.cn/952eaaeb334057415fbf7eabc1dfbd03?q=100&w=1200",
+    "https://img.henan.gov.cn/1db7a0c867245ca72e94e960f468c8f0?p=0"
+  ],
+  "4": [
+    "https://img.henan.gov.cn/9022465afbecbcc2e06de315f9828899?p=0",
+    "https://img.henan.gov.cn/d834092b176c3e5bcb6cd27b9a421880?p=0",
+    "https://img.henan.gov.cn/7ccd2e27235e9bd17bceba4a5d4c9600?p=0"
+  ],
+  "5": [
+    "https://www.hanguguan.com.cn/uploads/sml638966421717559490.jpg",
+    "https://www.hanguguan.com.cn/uploads/sml638836749865409842.jpg",
+    "https://www.hanguguan.com.cn/uploads/sml638836962981186373.jpg"
+  ],
+  "6": [
+    "https://xcoss.henan.gov.cn/typtfile/img/20260806/58da51179f1d410aa0d31f3f04cc9022.jpg",
+    "https://xcoss.henan.gov.cn/typtfile/img/20260806/ecbea35a291a4ddab193cc0984c5633c.jpg",
+    "https://xcoss.henan.gov.cn/typtfile/img/20260806/3d7e19013d5b4722be1fe3251dfd9831.jpg"
+  ],
+  "7": [
+    "https://xcoss.henan.gov.cn/typtfile/img/20260520/090f680f2cd44169856215f37dd4b2dc.jpg"
+  ],
+  "8": [
+    "https://oss.ly.gov.cn/lyswwj/article/80/1_1516159682_5257263.jpg"
+  ],
+  "9": [
+    "https://oss.ly.gov.cn/lyswwj/article/80/1_1516159826_7852173.jpg",
+    "https://oss.ly.gov.cn/lyswwj/article/80/1_1601367627_3309572.jpg"
+  ],
+  "10": [
+    "https://oss.ly.gov.cn/lyswwj/article/80/1_1516159921_158692.jpg"
+  ],
+  "11": [
+    "https://oss.ly.gov.cn/lyswwj/article/80/1_1516160043_7425842.jpg",
+    "https://oss.ly.gov.cn/upload-file/images/20251210/f71bbd8c99f0471b9d0d30be008ee8e2.jpg"
+  ],
+  "12": [
+    "https://www.lmsk.cn/public/uploads/20251014/4dd32a23d300bfbdcf4577b3a562c082.jpg",
+    "https://www.lmsk.cn/public/uploads/20251212/b4ae3025a90e78ae734b53feabb54705.jpg"
+  ],
+  "13": [
+    "https://oss.ly.gov.cn/upload/article/image/fa9c59f270f543cb86ce3de685e262a4.jpg",
+    "https://oss.ly.gov.cn/upload-file/images/20240430/3749f833e1c44a70aea649092fe5f604.png",
+    "https://oss.ly.gov.cn/upload-file/images/20240430/7db4701c1c3449e2bb5aeb2b086d65ff.png"
+  ],
+  "14": [
+    "https://oss.ly.gov.cn/upload-file/images/20241122/792ec9cee41c42a9aa1dd4a19d7c0a79.jpg",
+    "https://oss.ly.gov.cn/upload/article/image/c82ebcf4f96a496991d03e645aa6cdb6.jpg"
+  ],
+  "15": [
+    "https://img.henan.gov.cn/8996858c23dd65805f608fe12db437b4?q=100&w=1200",
+    "https://img.henan.gov.cn/d3fb36d1f053d2939b40efcb96e6d5b4?p=0",
+    "https://img.henan.gov.cn/a5a6203c08eeaff4c0579422cafd43a4?q=100&w=1200"
+  ],
+  "16": [
+    "https://news.lyd.com.cn/pic/003/004/899/00300489929_c88b72bd.jpg",
+    "https://news.lyd.com.cn/pic/003/004/082/00300408226_d9fb093d.jpg",
+    "https://news.lyd.com.cn/pic/003/004/082/00300408227_7b13be79.jpg"
+  ],
+  "17": [
+    "https://oss.dahe.cn/dahec3/image/jpeg/2025/06/07/1749278296379132.jpeg",
+    "https://oss.dahe.cn/dahec3/image/jpeg/2025/06/07/1749278296868142.jpeg",
+    "https://oss.dahe.cn/dahec3/image/jpeg/2025/06/07/1749278296951515.jpeg"
+  ],
+  "18": [
+    "https://wwj.zhengzhou.gov.cn/u/cms/wwj/202202/14102307xzf1.jpg"
+  ],
+  "19": [
+    "https://xcoss.henan.gov.cn/typtfile/img/20260114/19017a5ec66d455196220b92b438d634.jpg",
+    "https://xcoss.henan.gov.cn/typtfile/img/20260114/10b4b1a526b54dadb51a9c3ac37fbb19.jpg"
+  ],
+  "20": [
+    "https://img.henan.gov.cn/1e9fa55673aefad24e7163055c6fe336?p=0",
+    "https://img.henan.gov.cn/5167b8746af1e307d7845b7f652ec839?p=0",
+    "https://img.henan.gov.cn/fcbac81fb79dc785dd69f5da5a242ab1?p=0"
+  ],
+  "21": [
+    "https://img.henan.gov.cn/aff2a52f5b64cd9838b1a16e8db9dccb?p=0",
+    "https://img.henan.gov.cn/7afd0c863a3a2256470f114f19b3eae5?q=100&w=1200"
+  ],
+  "22": [
+    "https://wwj.zhengzhou.gov.cn/u/cms/wwj/202202/14102809l805.jpg"
+  ],
+  "23": [
+    "https://img.henan.gov.cn/9ef3d6059049b4b218f4b83cba995d43?p=0",
+    "https://img.henan.gov.cn/279d9160f31761b1bdfeae4189ad607d?p=0",
+    "https://img.henan.gov.cn/ae35f4648ddfea2b88cc7525d71541e3?p=0"
+  ],
+  "24": [
+    "https://rmfile.hnby.com.cn/rmstroage/image/20230808/57987216a2ba4514b5470f444795f07a.jpg",
+    "https://rmfile.hnby.com.cn/rmstroage/image/20230808/cefde0f91a6b4f2c836ca44643c99774.jpg",
+    "https://rmfile.hnby.com.cn/rmstroage/image/20230808/f48c06019b4f47339748203514132f4d.jpg"
+  ],
+  "25": [
+    "https://rmfile.hnby.com.cn/rmstroage/image/20250608/74233a0d460b4dba820703799d81ce0c.jpg",
+    "https://rmfile.hnby.com.cn/rmstroage/image/20250608/8c523369c81e43f197a134ee8d4561c7.jpg",
+    "https://rmfile.hnby.com.cn/rmstroage/image/20250608/97a8a813cabb4f50901895e992916a3d.jpg"
+  ],
+  "26": [
+    "https://imagehhsitehttps.sxrtv.com/images/2026/3/26/20263261774458051460_340.jpg",
+    "https://imagehhsitehttps.sxrtv.com/images/2026/3/26/20263261774458084328_340.jpg",
+    "https://imagehhsitehttps.sxrtv.com/images/2026/3/26/20263261774458147490_340.jpg"
+  ],
+  "27": [
+    "https://img.henan.gov.cn/977cfe1df380ccb07050f8fe8f6aa9d7?p=0",
+    "https://img.henan.gov.cn/26939ce9967c1daf6d953275882851e3?p=0",
+    "https://img.henan.gov.cn/d3cd8e2ae3dbf29aae002d50f637c5eb?p=0"
+  ],
+  "28": [
+    "https://xcoss.henan.gov.cn/typtfile/img/20250924/a8fe45b4264f4ca483d9939f652309d4.jpg",
+    "https://xcoss.henan.gov.cn/typtfile/img/20250924/354d884dc2f646868bce26399ee2fea4.jpg",
+    "https://xcoss.henan.gov.cn/typtfile/img/20250924/3862f30eb1d647c8a2cbd13367b5b3f4.jpg"
+  ],
+  "29": [
+    "http://mzj.kaifeng.gov.cn/kfsmzjwz/minzhengjuzqqh/1830385801532792832/pXqEiUlT.jpg"
+  ],
+  "30": [
+    "http://henan.china.com.cn/pic/2023-03/09/25cbbf94-9009-4147-a5f3-5281470f6c0f.png.2",
+    "http://henan.china.com.cn/pic/2023-03/09/eaa1a0a9-5dbe-4015-a017-973f209d9032.png.2"
+  ],
+  "31": [
+    "https://img.henan.gov.cn/41e5dd35c760b7fabe00e4b2cf4b860b?p=0",
+    "https://img.henan.gov.cn/e92ee50227354837f6f167c5273aba28?p=0",
+    "https://xcoss.henan.gov.cn/typtfile/img/20260612/295fce6c9cad4a3fb2eb39adedaee868.jpg"
+  ],
+  "32": [
+    "https://img.henan.gov.cn/28a2798fdecbabd15325d0372ef96395?p=0",
+    "https://img.henan.gov.cn/ff518b6b3f6271d155df8b57915283fa?p=0",
+    "https://img.henan.gov.cn/414449360e88c8806faa5575e6b48025?p=0"
+  ],
+  "33": [
+    "https://img.henan.gov.cn/4b3d68a621bdd1af741d54fc1172a8e0?p=0",
+    "https://xcoss.henan.gov.cn/typtfile/img/20260612/1ba85d39a86142958453bde59105cebb.jpg"
+  ],
+  "34": [
+    "https://mmbiz.qpic.cn/mmbiz_jpg/xQ8J7R0mNwiajWj9bHeIqLxRNiascbibPsIqUtNFIicfvHtqwhGd0ia9dAvRnPnJicI7gsUWQeOuQCJXpnmAicnwHlSwQ/640?wx_fmt=jpeg",
+    "https://mmbiz.qpic.cn/sz_mmbiz_png/ibArJPTTgxYVhWu2pEMicf8yJBgNbGccnE7mBtzWRicNcmcMyo1U3k50xcC3LZSR2uWhviahCZxJyr4GNicqicNrt17w/640?wx_fmt=png&wxfrom=13",
+    "https://mmbiz.qpic.cn/sz_mmbiz_png/ibArJPTTgxYVhWu2pEMicf8yJBgNbGccnEDmmqkgKuk57vHGiauZnnKDOyA5lQQCozs78kicSINR5H7sRNXfxHoCicQ/640?wx_fmt=png&wxfrom=5&wx_lazy=1&wx_co=1"
+  ],
+  "35": [
+    "https://xcoss.henan.gov.cn/typtfile/img/20260612/ebb31728c9cb4f7697688cba821dcfed.jpg"
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-10-06",
+  "summary": "35 处遗址照片与基础数据的来源一览",
+  "sections": [
+    {
+      "id": "base",
+      "title": "基础数据",
+      "items": [
+        {
+          "name": "遗址基础数据（35 处）",
+          "kind": "项目整理",
+          "host": "resources/rawfile/sites_seed.json",
+          "scope": "名称 / 年代 / 类型 / 城市 / 经纬度 / 简介 / 考古 / 事件 / 诗词 / 文旅",
+          "note": "项目团队依据公开考古资料人工整理"
+        },
+        {
+          "name": "黄河河南段地理数据",
+          "kind": "公开数据",
+          "host": "resources/rawfile/geo/yellow_river.geojson",
+          "scope": "干流示意折线（16 个控制点），用于 2D 拓扑投影与漫游路径",
+          "note": "公开地理数据整理简化，非精确测绘数据"
+        },
+        {
+          "name": "3D 场景模型",
+          "kind": "程序化生成",
+          "host": "resources/rawfile/scene/yellow_river.glb",
+          "scope": "占位低模（地面四边形 + 河流条带）",
+          "note": "scripts/gen-river-glb.ps1 生成，场景加载失败时自动降级为 2D 拓扑"
+        }
+      ]
+    },
+    {
+      "id": "photos",
+      "title": "遗址照片来源",
+      "items": [
+        {
+          "name": "河南省人民政府门户网站",
+          "kind": "政府门户",
+          "host": "henan.gov.cn",
+          "scope": "北阳平、郑州商城、巩义宋陵、开封铁塔",
+          "note": "《河南灵宝铸鼎原遗址群再现悠悠黄帝文化》《郑州商城遗址：揭示亳都“根”和“魂”》《宋陵麦收落幕》等，部分转自河南日报"
+        },
+        {
+          "name": "河南省文物局",
+          "kind": "政府门户",
+          "host": "wwj.henan.gov.cn",
+          "scope": "庙底沟、北阳平、虢国墓地、鸿庆寺石窟、汉函谷关、王城岗、新砦、双槐树、北宋东京城、西水坡、戚城、高城、仓颉陵",
+          "note": "《河南文物之窗》《寻溯：龙门之外》及各考古报道，图床 img.henan.gov.cn / xcoss.henan.gov.cn"
+        },
+        {
+          "name": "河南省文化和旅游厅",
+          "kind": "政府门户",
+          "host": "hct.henan.gov.cn",
+          "scope": "西坡、州桥、西水坡、高城",
+          "note": "“行走河南·读懂中国”系列及州桥遗址报道，部分转自光明网、濮阳日报"
+        },
+        {
+          "name": "洛阳市人民政府 / 洛阳市文物局",
+          "kind": "政府门户",
+          "host": "ly.gov.cn / wwj.ly.gov.cn",
+          "scope": "二里头、偃师商城、汉魏洛阳城、隋唐洛阳城、白马寺、东周王城",
+          "note": "文保单位专题页与“图片洛阳 / 人文洛阳”图库，图床 oss.ly.gov.cn"
+        },
+        {
+          "name": "郑州市文物局",
+          "kind": "政府门户",
+          "host": "wwj.zhengzhou.gov.cn",
+          "scope": "西山、小双桥",
+          "note": "国家重点文物保护单位专栏"
+        },
+        {
+          "name": "开封市民政局",
+          "kind": "政府门户",
+          "host": "mzj.kaifeng.gov.cn",
+          "scope": "启封故城",
+          "note": "区划地名介绍页"
+        },
+        {
+          "name": "仰韶村国家考古遗址公园官网",
+          "kind": "遗址官网",
+          "host": "yangshaosite.cn",
+          "scope": "仰韶村遗址",
+          "note": "遗址博物馆、遗址公园实景"
+        },
+        {
+          "name": "函谷关历史文化旅游区官网",
+          "kind": "遗址官网",
+          "host": "hanguguan.com.cn",
+          "scope": "函谷关",
+          "note": "关楼等景区实景"
+        },
+        {
+          "name": "龙门石窟官网",
+          "kind": "遗址官网",
+          "host": "www.lmsk.cn",
+          "scope": "龙门石窟",
+          "note": "石窟实景"
+        },
+        {
+          "name": "官方媒体（河南日报 / 大河网 / 洛阳网 / 央视新闻 / 中国网河南 / 山西广播电视台）",
+          "kind": "官方媒体",
+          "host": "rmfile.hnby.com.cn / oss.dahe.cn / news.lyd.com.cn / henan.china.com.cn / sxrtv.com",
+          "scope": "大河村、青台、鹿台岗、新砦、北宋东京城、王湾等",
+          "note": "王湾照片出自洛阳网《洛阳王湾遗址：展现中原地区文明进程的“样板间”》；其余为政府门户转载的官方媒体报道配图"
+        },
+        {
+          "name": "微信公众号“濮阳地方文化”《厚重濮阳》系列",
+          "kind": "考古资料转载",
+          "host": "mp.weixin.qq.com",
+          "scope": "铁丘遗址",
+          "note": "遗址现状照及转载《河南省濮阳市铁丘遗址2014年发掘简报》位置图、地层剖面图"
+        }
+      ]
+    }
+  ],
+  "statement": "遗址照片版权归各来源网站所有，仅用于非商业赛事学习演示（合理使用）；基础数据以 CC BY 4.0 / MIT 整理。完整图片 URL 清单见项目 scripts/site-image-urls.json。"
+}

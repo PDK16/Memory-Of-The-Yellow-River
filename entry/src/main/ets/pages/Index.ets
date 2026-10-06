@@ -112,6 +112,37 @@ struct Index {
             .width('100%')
             .margin({ top: 24 })
         }
+
+        Text('数据来源')
+          .fontSize(18)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#111827')
+          .width('100%')
+          .margin({ top: 24 })
+        Row() {
+          Column({ space: 4 }) {
+            Text('遗址照片与基础数据来源一览')
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#111827')
+            Text('政府门户 / 遗址官网 / 官方媒体')
+              .fontSize(12)
+              .fontColor(COLOR_TEXT_TERTIARY)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          Text('→')
+            .fontSize(18)
+            .fontColor(COLOR_TEXT_TERTIARY)
+        }
+        .width('100%')
+        .padding(14)
+        .borderRadius(12)
+        .backgroundColor('#F9FAFB')
+        .margin({ top: 10 })
+        .onClick(() => {
+          goTo('pages/DataSourcesPage');
+        })
       }
       .padding(16)
       .width('100%')

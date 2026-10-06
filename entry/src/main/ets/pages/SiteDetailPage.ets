@@ -11,6 +11,7 @@ import { Note } from '../model/Note';
 import { Tag } from '../model/Tag';
 import { FavoriteWithSite } from '../model/Favorite';
 import { CollapseSection } from '../components/CollapseSection';
+import { RouteUtil } from '../common/utils/RouteUtil';
 import { formatTime } from '../common/utils/TimeUtil';
 import {
   COLOR_DANGER,
@@ -60,6 +61,7 @@ struct SiteDetailPage {
   @State expTourism: boolean = false;
   @State expNotes: boolean = true;
   @State expTags: boolean = true;
+  @State imageFiles: string[] = [];
 
   aboutToAppear(): void {
     this.siteId = parseSiteIdFromParams(router.getParams());
@@ -67,8 +69,39 @@ struct SiteDetailPage {
       this.loaded = true;
       return;
     }
+    this.loadSiteImages();
     this.initAll();
     this.subscribeNoteChanges();
+  }
+
+  isImageFile(name: string): boolean {
+    return name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.png') || name.endsWith('.webp');
+  }
+
+  loadSiteImages(): void {
+    try {
+      getContext(this).resourceManager.getRawFileList('site_images/', (error: BusinessError, value: Array<string>) => {
+        if (error !== null && error !== undefined) {
+          hilog.error(0x0000, TAG, 'getRawFileList failed: %{public}s', JSON.stringify(error));
+          return;
+        }
+        const files: string[] = [];
+        const prefix: string = `${this.siteId}_`;
+        for (let i = 0; i < value.length; i++) {
+          const entry: string = value[i];
+          const slash: number = entry.lastIndexOf('/');
+          const name: string = slash >= 0 ? entry.substring(slash + 1) : entry;
+          if (name.startsWith(prefix) && this.isImageFile(name)) {
+            files.push('site_images/' + name);
+          }
+        }
+        files.sort((a: string, b: string): number => a.localeCompare(b));
+        this.imageFiles = files;
+      });
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, 'loadSiteImages failed: %{public}s', JSON.stringify(err));
+    }
   }
 
   subscribeNoteChanges(): void {
@@ -286,15 +319,70 @@ struct SiteDetailPage {
             .width('100%')
             .margin({ top: 6 })
 
-          Button(this.isFav ? '★ 已收藏' : '☆ 收藏')
+          if (this.imageFiles.length > 0) {
+            Swiper() {
+              ForEach(this.imageFiles, (file: string) => {
+                Image($rawfile(file))
+                  .width('100%')
+                  .height('100%')
+                  .objectFit(ImageFit.Cover)
+              }, (file: string) => file)
+            }
             .width('100%')
-            .height(44)
-            .fontSize(16)
-            .backgroundColor(this.isFav ? COLOR_FAVORITE : COLOR_PRIMARY)
-            .margin({ top: 16 })
-            .onClick(() => {
-              this.toggleFavorite();
+            .height(200)
+            .borderRadius(12)
+            .clip(true)
+            .autoPlay(this.imageFiles.length > 1)
+            .loop(this.imageFiles.length > 1)
+            .interval(4000)
+            .duration(500)
+            .indicator(this.imageFiles.length > 1)
+            .margin({ top: 14 })
+          } else {
+            Column({ space: 10 }) {
+              Text(this.site.poems)
+                .fontSize(15)
+                .fontColor('#FFFFFF')
+                .lineHeight(24)
+                .textAlign(TextAlign.Center)
+              Text('遗址影像整理中')
+                .fontSize(11)
+                .fontColor('#CCFFFFFF')
+            }
+            .width('100%')
+            .height(170)
+            .borderRadius(12)
+            .justifyContent(FlexAlign.Center)
+            .padding({ left: 24, right: 24 })
+            .linearGradient({
+              angle: 135,
+              colors: [[eraColor(this.site.era), 0.0], ['#1F2937', 1.0]]
             })
+            .margin({ top: 14 })
+          }
+
+          Row({ space: 10 }) {
+            Button(this.isFav ? '★ 已收藏' : '☆ 收藏')
+              .layoutWeight(1)
+              .height(44)
+              .fontSize(16)
+              .backgroundColor(this.isFav ? COLOR_FAVORITE : COLOR_PRIMARY)
+              .onClick(() => {
+                this.toggleFavorite();
+              })
+            Button('3D漫游')
+              .layoutWeight(1)
+              .height(44)
+              .fontSize(16)
+              .backgroundColor(COLOR_PRIMARY)
+              .onClick(() => {
+                if (this.site !== undefined) {
+                  RouteUtil.goTwinScene(this.siteId);
+                }
+              })
+          }
+          .width('100%')
+          .margin({ top: 16 })
 
           Column() {
             CollapseSection({
