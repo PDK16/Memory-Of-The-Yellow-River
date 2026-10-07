@@ -12,3 +12,10 @@
 /.appanalyzer
 /.cache
 /.codegenie
+
+# server (Python) artifacts
+server/app/.venv/
+server/app/.env
+server/db/.env
+**/__pycache__/
+**/.pytest_cache/

@@ -1,11 +1,13 @@
 import { router } from '@kit.ArkUI';
 import { Scene } from '@kit.ArkGraphics3D';
+import { fileUri } from '@kit.CoreFileKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DbHelper } from '../repository/DbHelper';
 import { SiteRepository, SiteFilters } from '../repository/SiteRepository';
 import { Site } from '../model/Site';
 import { TwinService, TwinMarker, FlyPoint } from '../services/TwinService';
+import { AssetSyncService, SceneAsset } from '../services/AssetSyncService';
 import { GeoPoint } from '../common/utils/GeoJsonParser';
 import { RouteUtil } from '../common/utils/RouteUtil';
 import {
@@ -32,6 +34,8 @@ interface ScreenMarker {
 struct TwinScenePage {
   @State sceneChecked: boolean = false;
   @State sceneOk: boolean = false;
+  @State sceneUri: string = '';
+  @State sceneBadge: string = '';
   @State currentEra: string = '全部';
   @State visibleMarkers: TwinMarker[] = [];
   @State flying: boolean = false;
@@ -48,7 +52,7 @@ struct TwinScenePage {
   aboutToAppear(): void {
     this.focusSiteId = RouteUtil.parseSiteId(router.getParams());
     this.initData();
-    this.probeScene();
+    this.initScene();
   }
 
   aboutToDisappear(): void {
@@ -80,17 +84,39 @@ struct TwinScenePage {
     this.refreshMarkers();
   }
 
-  probeScene(): void {
-    Scene.load($rawfile('scene/yellow_river.glb'))
+  async initScene(): Promise<void> {
+    // 先决策后渲染：云端资产可用则首帧即渲染云端场景，避免 Component3D 场景参数动态切换
+    let asset: SceneAsset | undefined = undefined;
+    try {
+      const svc: AssetSyncService = new AssetSyncService();
+      asset = await svc.ensureLatestScene(getContext(this));
+    } catch (error) {
+      hilog.warn(0x0000, TAG, 'cloud scene sync skipped: %{public}s', JSON.stringify(error));
+    }
+    if (asset !== undefined && asset.sceneUri !== '') {
+      const badge: string = asset.fromCloud ?
+        `云端场景 v${asset.version}` : `缓存场景 v${asset.version}`;
+      hilog.info(0x0000, TAG, 'scene source: %{public}s (%{public}s)',
+        fileUri.getUriFromPath(asset.sceneUri), badge);
+      this.probeScene(asset.sceneUri, badge);
+      return;
+    }
+    this.probeScene($rawfile('scene/yellow_river.glb'), '内置场景');
+  }
+
+  probeScene(sceneUri: ResourceStr, badge: string): void {
+    Scene.load(sceneUri)
       .then((scene: Scene) => {
+        this.sceneUri = typeof sceneUri === 'string' ? sceneUri : '';
+        this.sceneBadge = badge;
         this.sceneOk = true;
         this.sceneChecked = true;
-        hilog.info(0x0000, TAG, 'scene probe ok');
+        hilog.info(0x0000, TAG, 'scene probe ok (%{public}s)', badge);
       })
       .catch((err: BusinessError) => {
         this.sceneOk = false;
         this.sceneChecked = true;
-        hilog.error(0x0000, TAG, 'scene probe failed: %{public}d %{public}s',
+        hilog.error(0x0000, TAG, 'scene probe failed %{public}d %{public}s',
           err.code, err.message);
       });
   }
@@ -285,30 +311,46 @@ struct TwinScenePage {
       }
 
       Stack() {
+        Canvas(this.canvasCtx)
+          .width('100%')
+          .height('100%')
+          .onReady(() => {
+            this.drawMap();
+          })
+          .onClick((event: ClickEvent) => {
+            this.onCanvasClick(event.x, event.y);
+          })
         if (this.sceneChecked && this.sceneOk) {
-          Component3D({ scene: $rawfile('scene/yellow_river.glb') })
-            .width('100%')
-            .height('100%')
-            .renderWidth('100%')
-            .renderHeight('100%')
-        } else {
-          Canvas(this.canvasCtx)
-            .width('100%')
-            .height('100%')
-            .onReady(() => {
-              this.drawMap();
-            })
-            .onClick((event: ClickEvent) => {
-              this.onCanvasClick(event.x, event.y);
-            })
-          if (this.sceneChecked && !this.sceneOk) {
-            Text('3D 场景不可用，已切换 2D 拓扑视图')
-              .fontSize(12)
-              .fontColor(COLOR_TEXT_TERTIARY)
-              .backgroundColor('#FFFFFF')
-              .borderRadius(10)
-              .padding(6)
+          if (this.sceneUri !== '') {
+            Component3D({ scene: this.sceneUri, modelType: ModelType.TEXTURE })
+              .width('100%')
+              .height('100%')
+              .renderWidth('100%')
+              .renderHeight('100%')
+          } else {
+            Component3D({ scene: $rawfile('scene/yellow_river.glb'), modelType: ModelType.TEXTURE })
+              .width('100%')
+              .height('100%')
+              .renderWidth('100%')
+              .renderHeight('100%')
           }
+        }
+        if (this.sceneChecked && !this.sceneOk) {
+          Text('3D 场景不可用，已切换 2D 拓扑视图')
+            .fontSize(12)
+            .fontColor(COLOR_TEXT_TERTIARY)
+            .backgroundColor('#FFFFFF')
+            .borderRadius(10)
+            .padding(6)
+        }
+        if (this.sceneOk && this.sceneBadge !== '') {
+          Text(this.sceneBadge)
+            .fontSize(11)
+            .fontColor(COLOR_TEXT_SECONDARY)
+            .backgroundColor('#FFFFFF')
+            .borderRadius(10)
+            .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+            .position({ x: 8, y: 8 })
         }
       }
       .width('100%')

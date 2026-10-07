@@ -1,0 +1,18 @@
+{
+  "version": 3,
+  "generated_at": "2026-10-07T06:29:13.097055+00:00",
+  "file": "yellow_river_v3.glb",
+  "size_bytes": 163812,
+  "md5": "4dce23b71abcdcc7dba68f771747b596",
+  "triangles": 8162,
+  "meshes": 12,
+  "materials": 12,
+  "terrain_vertices": 3922,
+  "terrain_zones": 4,
+  "era_pillar_meshes": 6,
+  "source": {
+    "geojson": "rawfile/geo/yellow_river.geojson",
+    "sites": "rawfile/sites_seed.json",
+    "sites_count": 35
+  }
+}

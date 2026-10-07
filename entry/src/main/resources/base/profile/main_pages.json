@@ -9,6 +9,8 @@
     "pages/GraphPage",
     "pages/DataSourcesPage",
     "pages/TwinScenePage",
-    "pages/Spike3DPage"
+    "pages/Spike3DPage",
+    "pages/LoginPage",
+    "pages/VipPage"
   ]
 }
