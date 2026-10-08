@@ -76,6 +76,7 @@ struct GraphPage {
   async addNewTheme(): Promise<void> {
     const name: string = this.newThemeName.trim();
     if (name === '') {
+      this.showToast('请输入主题名称');
       return;
     }
     try {
@@ -85,10 +86,16 @@ struct GraphPage {
       this.newThemeName = '';
       this.selectedThemeId = theme.id;
       await this.refreshGraph();
+      this.showToast('创建成功');
     } catch (error) {
       const err = error as BusinessError;
       hilog.error(0x0000, TAG, 'addNewTheme failed: %{public}s', JSON.stringify(err));
+      this.showToast('创建失败，请重试');
     }
+  }
+
+  private showToast(message: string): void {
+    this.getUIContext().getPromptAction().showToast({ message: message, duration: 1500 });
   }
 
   async deleteTheme(themeId: number): Promise<void> {
@@ -169,15 +176,12 @@ struct GraphPage {
         .width('100%')
 
         Row({ space: 10 }) {
-          TextInput({ placeholder: '新建主题，如「彩陶之路」', text: this.newThemeName })
+          TextInput({ placeholder: '新建主题，如「彩陶之路」', text: $$this.newThemeName })
             .layoutWeight(1)
             .height(38)
             .fontSize(13)
             .backgroundColor(COLOR_UNSELECTED)
             .borderRadius(8)
-            .onChange((value: string): void => {
-              this.newThemeName = value;
-            })
           Text('创建')
             .fontSize(14)
             .fontWeight(FontWeight.Medium)

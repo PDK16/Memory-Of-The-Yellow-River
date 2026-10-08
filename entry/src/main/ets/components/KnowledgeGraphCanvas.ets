@@ -11,12 +11,19 @@ interface GraphNodePos {
 
 @Component
 export struct KnowledgeGraphCanvas {
-  @Prop themes: ThemeNode[] = [];
-  @Prop edges: ThemeEdge[] = [];
-  @Prop sites: Site[] = [];
+  @Prop @Watch('onDataChange') themes: ThemeNode[] = [];
+  @Prop @Watch('onDataChange') edges: ThemeEdge[] = [];
+  @Prop @Watch('onDataChange') sites: Site[] = [];
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
   private nodePositions: GraphNodePos[] = [];
+  private canvasReady: boolean = false;
+
+  onDataChange(): void {
+    if (this.canvasReady) {
+      this.drawGraph();
+    }
+  }
 
   private siteName(siteId: number): string {
     for (let i = 0; i < this.sites.length; i++) {
@@ -134,6 +141,7 @@ export struct KnowledgeGraphCanvas {
       .width('100%')
       .height(320)
       .onReady(() => {
+        this.canvasReady = true;
         this.drawGraph();
       })
       .onClick((event: ClickEvent) => {
