@@ -1,4 +1,5 @@
 import { preferences } from '@kit.ArkData';
+import { router } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DbHelper } from '../repository/DbHelper';
@@ -134,6 +135,16 @@ struct SearchPage {
 
   build() {
     Column() {
+      Row() {
+        Text('←')
+          .fontSize(22)
+          .fontColor('#111827')
+          .onClick(() => {
+            router.back();
+          })
+      }
+      .width('100%')
+
       Row({ space: 10 }) {
         TextInput({ placeholder: '搜索遗址名称 / 简介 / 考古发现', text: this.keyword })
           .layoutWeight(1)
