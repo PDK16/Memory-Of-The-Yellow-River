@@ -25,6 +25,15 @@ GEOJSON_SOURCE = (SERVER_DIR.parent / 'entry' / 'src' / 'main' / 'resources'
                   / 'rawfile' / 'geo' / 'yellow_river.geojson')
 
 
+def _load_local_env() -> None:
+    """Load server/app/.env (gitignored) so OSS/DB credentials need no manual setup."""
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(SERVER_DIR / 'app' / '.env')
+    except ImportError:
+        pass
+
+
 def load_pipeline_manifest():
     path = PIPELINE_OUTPUT / 'manifest.json'
     if not path.is_file():
@@ -126,6 +135,7 @@ def main():
     if not (args.local or args.oss or args.register):
         ap.print_help()
         return 1
+    _load_local_env()
     manifest = load_pipeline_manifest()
     if args.local:
         publish_local(manifest)
