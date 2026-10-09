@@ -36,4 +36,4 @@ export const COLOR_PAGE_BG: string = '#FFFFFF';
 
 // 业务服务器基地址（局域网部署，演示时手机与电脑需同一网段；
 // 换网络环境后请修改为本机 WLAN IPv4 地址）
-export const SERVER_BASE: string = 'http://10.66.2.121:8000';
+export const SERVER_BASE: string = 'http://10.66.5.83:8000';
