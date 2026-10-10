@@ -1,4 +1,5 @@
 import { router } from '@kit.ArkUI';
+import { common } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DbHelper, SyncHolder } from '../repository/DbHelper';
@@ -6,7 +7,8 @@ import { SiteRepository } from '../repository/SiteRepository';
 import { UserDataRepository } from '../repository/UserDataRepository';
 import { RecommendService } from '../services/RecommendService';
 import { SyncService } from '../services/SyncService';
-import { Site } from '../model/Site';
+import { NavigationService, NavResult } from '../services/NavigationService';
+import { Site, PoemEntry } from '../model/Site';
 import { Note } from '../model/Note';
 import { Tag } from '../model/Tag';
 import { FavoriteWithSite } from '../model/Favorite';
@@ -62,6 +64,7 @@ struct SiteDetailPage {
   @State expNotes: boolean = true;
   @State expTags: boolean = true;
   @State imageFiles: string[] = [];
+  @State ossImages: string[] = [];
 
   aboutToAppear(): void {
     this.siteId = parseSiteIdFromParams(router.getParams());
@@ -76,6 +79,15 @@ struct SiteDetailPage {
 
   isImageFile(name: string): boolean {
     return name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.png') || name.endsWith('.webp');
+  }
+
+  firstPoemLine(): string {
+    if (this.site === undefined || this.site.poemList.length === 0) {
+      return '';
+    }
+    const body: string = this.site.poemList[0].body;
+    const lines: string[] = body.split('\n');
+    return lines.length > 0 ? lines[0] : '';
   }
 
   loadSiteImages(): void {
@@ -132,6 +144,13 @@ struct SiteDetailPage {
       if (this.site === undefined) {
         return;
       }
+      const remoteUrls: string[] = [];
+      for (const url of this.site.images) {
+        if (url.startsWith('https://')) {
+          remoteUrls.push(url);
+        }
+      }
+      this.ossImages = remoteUrls;
       await recSvc.recordAction(this.siteId, 'view');
       await this.refreshUserData();
     } catch (error) {
@@ -182,6 +201,21 @@ struct SiteDetailPage {
       const err = error as BusinessError;
       hilog.error(0x0000, TAG, 'toggleFavorite failed: %{public}s', JSON.stringify(err));
     }
+  }
+
+  async startNavigation(): Promise<void> {
+    if (this.site === undefined) {
+      return;
+    }
+    const context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
+    const result: NavResult = await NavigationService.startNavigation(
+      context, this.site.name, this.site.lng, this.site.lat);
+    this.getUIContext().getPromptAction().showToast({
+      message: result === 'opened'
+        ? `正在打开百度地图，导航到${this.site.name}…`
+        : '未检测到百度地图 App，导航功能将在接入后开放',
+      duration: 2000
+    });
   }
 
   async saveNote(): Promise<void> {
@@ -319,7 +353,27 @@ struct SiteDetailPage {
             .width('100%')
             .margin({ top: 6 })
 
-          if (this.imageFiles.length > 0) {
+          if (this.ossImages.length > 0) {
+            Swiper() {
+              ForEach(this.ossImages, (url: string) => {
+                Image(url)
+                  .width('100%')
+                  .height('100%')
+                  .objectFit(ImageFit.Cover)
+                  .alt($r('app.media.startIcon'))
+              }, (url: string) => url)
+            }
+            .width('100%')
+            .height(200)
+            .borderRadius(12)
+            .clip(true)
+            .autoPlay(this.ossImages.length > 1)
+            .loop(this.ossImages.length > 1)
+            .interval(4000)
+            .duration(500)
+            .indicator(this.ossImages.length > 1)
+            .margin({ top: 14 })
+          } else if (this.imageFiles.length > 0) {
             Swiper() {
               ForEach(this.imageFiles, (file: string) => {
                 Image($rawfile(file))
@@ -340,7 +394,7 @@ struct SiteDetailPage {
             .margin({ top: 14 })
           } else {
             Column({ space: 10 }) {
-              Text(this.site.poems)
+              Text(this.firstPoemLine())
                 .fontSize(15)
                 .fontColor('#FFFFFF')
                 .lineHeight(24)
@@ -379,6 +433,14 @@ struct SiteDetailPage {
                 if (this.site !== undefined) {
                   RouteUtil.goTwinScene(this.siteId);
                 }
+              })
+            Button('导航')
+              .layoutWeight(1)
+              .height(44)
+              .fontSize(16)
+              .backgroundColor(COLOR_PRIMARY)
+              .onClick(() => {
+                this.startNavigation();
               })
           }
           .width('100%')
@@ -493,11 +555,49 @@ struct SiteDetailPage {
   }
 
   @Builder
+  poemBlock(p: PoemEntry) {
+    Column({ space: 6 }) {
+      Text(`《${p.title}》`)
+        .fontSize(15)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#111827')
+        .textAlign(TextAlign.Center)
+      Text(p.author)
+        .fontSize(12)
+        .fontColor(COLOR_TEXT_TERTIARY)
+      ForEach(p.body.split('\n'), (line: string) => {
+        Text(line)
+          .fontSize(14)
+          .fontColor(COLOR_TEXT_SECONDARY)
+          .lineHeight(24)
+          .textAlign(TextAlign.Center)
+      }, (line: string, index: number) => `${index}-${line}`)
+      if (p.note !== '') {
+        Text(`注：${p.note}`)
+          .fontSize(12)
+          .fontColor(COLOR_TEXT_TERTIARY)
+          .lineHeight(18)
+          .textAlign(TextAlign.Start)
+          .margin({ top: 2 })
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Center)
+    .padding(12)
+    .backgroundColor('#F9FAFB')
+    .borderRadius(10)
+    .margin({ bottom: 10 })
+  }
+
+  @Builder
   sectionPoems() {
-    Text(this.site === undefined ? '' : this.site.poems)
-      .fontSize(14)
-      .fontColor(COLOR_TEXT_SECONDARY)
-      .lineHeight(22)
+    Column() {
+      ForEach(this.site === undefined ? [] : this.site.poemList, (p: PoemEntry) => {
+        this.poemBlock(p)
+      }, (p: PoemEntry) => `${p.title}-${p.author}`)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Center)
   }
 
   @Builder

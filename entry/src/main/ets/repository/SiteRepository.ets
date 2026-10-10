@@ -61,6 +61,15 @@ export class SiteRepository {
     }
   }
 
+  async updateImages(id: number, images: string[]): Promise<void> {
+    const predicates: relationalStore.RdbPredicates = new relationalStore.RdbPredicates('sites');
+    predicates.equalTo('id', id);
+    const bucket: relationalStore.ValuesBucket = {
+      'images': images.join(',')
+    };
+    await this.store.update(bucket, predicates);
+  }
+
   async getDistinct(field: string): Promise<string[]> {
     let column: string = '';
     if (field === 'era' || field === 'type' || field === 'city') {

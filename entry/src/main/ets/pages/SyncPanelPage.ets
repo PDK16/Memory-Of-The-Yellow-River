@@ -5,6 +5,8 @@ import { DbHelper, SyncHolder } from '../repository/DbHelper';
 import { SyncService } from '../services/SyncService';
 import { DevSyncMock } from '../common/DevSyncMock';
 import { formatTime } from '../common/utils/TimeUtil';
+import { AuthService } from '../services/AuthService';
+import { OssAssetService, OssUploadProgress } from '../services/OssAssetService';
 import {
   COLOR_PRIMARY,
   COLOR_SELECTED,
@@ -24,7 +26,12 @@ struct SyncPanelPage {
   @State conflictCount: number = 0;
   @State lastSyncText: string = '尚未同步';
   @State syncing: boolean = false;
+  @State ossUploading: boolean = false;
+  @State ossDone: number = 0;
+  @State ossTotal: number = 0;
+  @State ossStatusText: string = '';
   private syncSvc: SyncService | undefined = undefined;
+  private ossSvc: OssAssetService = new OssAssetService();
 
   aboutToAppear(): void {
     this.initSvc();
@@ -86,6 +93,38 @@ struct SyncPanelPage {
       hilog.error(0x0000, TAG, 'doSync failed: %{public}s', JSON.stringify(err));
     }
     this.syncing = false;
+  }
+
+  async doOssUpload(): Promise<void> {
+    if (this.ossUploading) {
+      return;
+    }
+    try {
+      const authSvc: AuthService = new AuthService();
+      const saved = await authSvc.loadSaved(getContext(this));
+      if (saved === undefined) {
+        this.ossStatusText = '请先在“我的”页面登录云端账号';
+        return;
+      }
+      this.ossUploading = true;
+      this.ossStatusText = '准备上传…';
+      this.ossDone = 0;
+      this.ossTotal = 0;
+      const summary = await this.ossSvc.upgradeSiteImages(getContext(this), saved.token,
+        (progress: OssUploadProgress) => {
+          this.ossDone = progress.done;
+          this.ossTotal = progress.total;
+          this.ossStatusText =
+            `上传中 ${progress.done}/${progress.total}（成功 ${progress.uploaded}，跳过 ${progress.skipped}，失败 ${progress.failed}）`;
+        });
+      this.ossStatusText =
+        `完成：成功 ${summary.uploaded}，跳过 ${summary.skipped}，失败 ${summary.failed}`;
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, 'doOssUpload failed: %{public}s', JSON.stringify(err));
+      this.ossStatusText = `上传失败：${err.message ?? '未知错误'}`;
+    }
+    this.ossUploading = false;
   }
 
   @Builder
@@ -188,6 +227,37 @@ struct SyncPanelPage {
         .onClick(() => {
           this.doSync();
         })
+
+      Column({ space: 8 }) {
+        Text('图片资源上云（OSS）')
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#111827')
+        Text('把内置站点图片经服务器签名后直传阿里云 OSS，https 链接写回本地数据库')
+          .fontSize(12)
+          .fontColor(COLOR_TEXT_TERTIARY)
+        if (this.ossTotal > 0) {
+          Progress({ value: this.ossDone, total: Math.max(this.ossTotal, 1) })
+            .color(COLOR_PRIMARY)
+            .width('100%')
+        }
+        if (this.ossStatusText !== '') {
+          Text(this.ossStatusText)
+            .fontSize(12)
+            .fontColor(COLOR_TEXT_SECONDARY)
+        }
+        Button(this.ossUploading ? '上传中…' : '上传图片到 OSS')
+          .width('100%')
+          .backgroundColor('#D97706')
+          .enabled(!this.ossUploading)
+          .onClick(() => {
+            this.doOssUpload();
+          })
+      }
+      .width('100%')
+      .padding(14)
+      .backgroundColor('#F9FAFB')
+      .borderRadius(12)
     }
     .padding(16)
     .width('100%')

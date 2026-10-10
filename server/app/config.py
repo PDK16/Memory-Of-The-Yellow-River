@@ -26,6 +26,10 @@ class Settings:
     mimo_model: str
     sites_seed_path: Path
     auto_create_tables: bool
+    oss_key_id: str
+    oss_key_secret: str
+    oss_endpoint: str
+    oss_bucket: str
 
 
 def load_settings() -> Settings:
@@ -41,6 +45,10 @@ def load_settings() -> Settings:
         mimo_model=os.environ.get('MIMO_MODEL', ''),
         sites_seed_path=Path(os.environ.get('SITES_SEED_PATH', str(DEFAULT_SITES_SEED))),
         auto_create_tables=os.environ.get('AUTO_CREATE_TABLES', '').lower() == 'true',
+        oss_key_id=os.environ.get('OSS_ACCESS_KEY_ID', ''),
+        oss_key_secret=os.environ.get('OSS_ACCESS_KEY_SECRET', ''),
+        oss_endpoint=os.environ.get('OSS_ENDPOINT', ''),
+        oss_bucket=os.environ.get('OSS_BUCKET', ''),
     )
 
 

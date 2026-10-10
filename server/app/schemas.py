@@ -61,6 +61,16 @@ class AssetLatestOut(BaseModel):
     updated_at: datetime
 
 
+class UploadSignIn(BaseModel):
+    object_key: str = Field(min_length=5, max_length=200)
+    content_type: str = Field(default='image/jpeg', max_length=100)
+
+
+class UploadSignOut(BaseModel):
+    put_url: str
+    public_url: str
+
+
 class RecommendIn(BaseModel):
     liked_site_ids: list = Field(default_factory=list)
     top_n: int = Field(default=5, ge=1, le=10)

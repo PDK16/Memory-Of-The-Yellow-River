@@ -81,6 +81,10 @@ const DDL: string[] = [
     site_id INTEGER NOT NULL,
     action TEXT NOT NULL,
     ts INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS app_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT
   )`
 ];
 
@@ -141,7 +145,7 @@ export class DbHelper {
     const store: relationalStore.RdbStore = await relationalStore.getRdbStore(context, config);
     await DbHelper.createTables(store);
     await DbHelper.insertPresetTags(store);
-    await DbHelper.seedSitesIfEmpty(context, store);
+    await DbHelper.seedSites(context, store);
     return store;
   }
 
@@ -168,17 +172,27 @@ export class DbHelper {
     }
   }
 
-  private static async seedSitesIfEmpty(context: common.Context,
+  private static readonly SEED_VERSION: string = '2';
+
+  private static async readMetaValue(store: relationalStore.RdbStore, key: string): Promise<string> {
+    let value: string = '';
+    const rows: relationalStore.ResultSet =
+      await store.querySql('SELECT value FROM app_meta WHERE key = ?', [key]);
+    try {
+      if (rows.goToNextRow()) {
+        value = rows.getString(rows.getColumnIndex('value'));
+      }
+    } finally {
+      rows.close();
+    }
+    return value;
+  }
+
+  private static async seedSites(context: common.Context,
     store: relationalStore.RdbStore): Promise<void> {
     try {
-      let count = 0;
-      const countRows: relationalStore.ResultSet =
-        await store.querySql('SELECT COUNT(*) AS c FROM sites');
-      if (countRows.goToNextRow()) {
-        count = countRows.getLong(countRows.getColumnIndex('c'));
-      }
-      countRows.close();
-      if (count > 0) {
+      const savedVersion: string = await DbHelper.readMetaValue(store, 'seed_version');
+      if (savedVersion === DbHelper.SEED_VERSION) {
         return;
       }
       const raw: Uint8Array = context.resourceManager.getRawFileContentSync('sites_seed.json');
@@ -195,34 +209,41 @@ export class DbHelper {
       }
       store.beginTransaction();
       try {
+        const sql: string = `INSERT OR REPLACE INTO sites
+          (id, name, era, type, city, lng, lat, intro, archaeology, events,
+           poems, tourism, images, search_text)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
         for (let i = 0; i < valid.length; i++) {
           const s: SiteSeedRaw = valid[i];
-          const bucket: relationalStore.ValuesBucket = {
-            'name': s.name,
-            'era': s.era,
-            'type': typeof s.type === 'string' ? s.type : '',
-            'city': s.city,
-            'lng': typeof s.lng === 'number' ? s.lng : 0,
-            'lat': typeof s.lat === 'number' ? s.lat : 0,
-            'intro': typeof s.intro === 'string' ? s.intro : '',
-            'archaeology': typeof s.archaeology === 'string' ? s.archaeology : '',
-            'events': typeof s.events === 'string' ? s.events : '',
-            'poems': typeof s.poems === 'string' ? s.poems : '',
-            'tourism': typeof s.tourism === 'string' ? s.tourism : '',
-            'images': Array.isArray(s.images) ? s.images.join(',') : '',
-            'search_text': s.name + (typeof s.intro === 'string' ? s.intro : '') +
+          const args: relationalStore.ValueType[] = [
+            i + 1, s.name, s.era,
+            typeof s.type === 'string' ? s.type : '',
+            s.city,
+            typeof s.lng === 'number' ? s.lng : 0,
+            typeof s.lat === 'number' ? s.lat : 0,
+            typeof s.intro === 'string' ? s.intro : '',
+            typeof s.archaeology === 'string' ? s.archaeology : '',
+            typeof s.events === 'string' ? s.events : '',
+            typeof s.poems === 'string' ? s.poems : '',
+            typeof s.tourism === 'string' ? s.tourism : '',
+            Array.isArray(s.images) ? s.images.join(',') : '',
+            s.name + (typeof s.intro === 'string' ? s.intro : '') +
               (typeof s.archaeology === 'string' ? s.archaeology : '')
-          };
-          await store.insert('sites', bucket);
+          ];
+          await store.executeSql(sql, args);
         }
+        await store.executeSql(
+          `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('seed_version', ?)`,
+          [DbHelper.SEED_VERSION]);
         store.commit();
-        hilog.info(0x0000, TAG, 'seeded %{public}d sites', valid.length);
+        hilog.info(0x0000, TAG, 'seeded %{public}d sites (version %{public}s)',
+          valid.length, DbHelper.SEED_VERSION);
       } catch (error) {
         store.rollBack();
         hilog.error(0x0000, TAG, 'seed transaction rolled back: %{public}s', JSON.stringify(error));
       }
     } catch (error) {
-      hilog.error(0x0000, TAG, 'seedSitesIfEmpty failed: %{public}s', JSON.stringify(error));
+      hilog.error(0x0000, TAG, 'seedSites failed: %{public}s', JSON.stringify(error));
     }
   }
 }

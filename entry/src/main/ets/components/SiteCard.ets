@@ -7,11 +7,27 @@ export struct SiteCard {
   @Prop site: Site = {
     id: 0, name: '', era: '', type: '', city: '',
     lng: 0, lat: 0, intro: '', archaeology: '', events: '',
-    poems: '', tourism: '', images: []
+    poems: '', poemList: [], tourism: '', images: []
   };
+
+  remoteThumb(): string {
+    if (this.site.images.length > 0 && this.site.images[0].startsWith('https://')) {
+      return this.site.images[0];
+    }
+    return '';
+  }
 
   build() {
     Column() {
+      if (this.remoteThumb() !== '') {
+        Image(this.remoteThumb())
+          .width('100%')
+          .height(130)
+          .objectFit(ImageFit.Cover)
+          .borderRadius(12)
+          .margin({ bottom: 8 })
+          .alt($r('app.media.startIcon'))
+      }
       Row() {
         Text(this.site.era)
           .fontSize(11)

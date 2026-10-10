@@ -4,6 +4,7 @@ Routers are created via factories so tests can assemble the app against an
 in-memory SQLite database with custom settings.
 """
 
+import re
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -15,8 +16,11 @@ from database import Announcement, AssetManifest, User, UserMembership, VipPlan,
 from recommend_service import RecommendService, RecommendUnavailable
 from schemas import (AnnouncementOut, AssetLatestOut, LoginIn, MembershipOut,
                      PurchaseIn, RecommendIn, RecommendItem, RecommendOut,
-                     RegisterIn, TokenOut, UserOut, VipPlanOut)
+                     RegisterIn, TokenOut, UploadSignIn, UploadSignOut,
+                     UserOut, VipPlanOut)
 from security import create_token, hash_password, parse_token, verify_password
+
+_OBJECT_KEY_RE = re.compile(r'^app/[A-Za-z0-9][A-Za-z0-9_\-./]*$')
 
 
 def _require_user_factory(settings: Settings, factory: sessionmaker):
@@ -149,6 +153,7 @@ def build_vip_router(settings: Settings, factory: sessionmaker) -> APIRouter:
 def build_assets_router(settings: Settings, factory: sessionmaker) -> APIRouter:
     router = APIRouter(prefix='/assets', tags=['assets'])
     get_db_dep = _db_dependency(factory)
+    require_user = _require_user_factory(settings, factory)
 
     @router.get('/latest', response_model=AssetLatestOut)
     def latest(db: Session = Depends(get_db_dep)):
@@ -165,6 +170,28 @@ def build_assets_router(settings: Settings, factory: sessionmaker) -> APIRouter:
             size_bytes=row.size_bytes,
             updated_at=row.updated_at,
         )
+
+    @router.post('/upload-sign', response_model=UploadSignOut)
+    def upload_sign(body: UploadSignIn, user: User = Depends(require_user)):
+        """Issue a presigned OSS PUT URL so the app can upload without AK/SK."""
+        key = body.object_key
+        if not _OBJECT_KEY_RE.match(key) or '..' in key:
+            raise HTTPException(status_code=400, detail='object_key must look like app/...')
+        if not (settings.oss_key_id and settings.oss_key_secret
+                and settings.oss_endpoint and settings.oss_bucket):
+            raise HTTPException(status_code=503, detail='oss not configured')
+        import oss2  # lazy import: server core must run without oss2 installed
+        endpoint = settings.oss_endpoint
+        if not endpoint.startswith('http'):
+            endpoint = 'https://' + endpoint
+        bucket = oss2.Bucket(oss2.Auth(settings.oss_key_id, settings.oss_key_secret),
+                             endpoint, settings.oss_bucket)
+        put_url = bucket.sign_url('PUT', key, 600,
+                                  headers={'Content-Type': body.content_type},
+                                  slash_safe=True)
+        public_url = '%s/%s' % (
+            'https://%s.%s' % (settings.oss_bucket, settings.oss_endpoint.rstrip('/')), key)
+        return UploadSignOut(put_url=put_url, public_url=public_url)
 
     return router
 
