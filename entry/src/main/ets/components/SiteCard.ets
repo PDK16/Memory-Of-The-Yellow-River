@@ -1,6 +1,10 @@
+import { BusinessError } from '@kit.BasicServicesKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Site } from '../model/Site';
 import { COLOR_CARD_BG, COLOR_TEXT_SECONDARY, COLOR_TEXT_TERTIARY, eraColor } from '../common/constants/Constants';
 import { RouteUtil } from '../common/utils/RouteUtil';
+
+const TAG: string = 'SiteCard';
 
 @Component
 export struct SiteCard {
@@ -9,18 +13,59 @@ export struct SiteCard {
     lng: 0, lat: 0, intro: '', archaeology: '', events: '',
     poems: '', poemList: [], tourism: '', images: []
   };
+  @State localImage: string = '';
 
-  remoteThumb(): string {
+  aboutToAppear(): void {
+    this.loadLocalImage();
+  }
+
+  private isImageName(name: string): boolean {
+    return name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.png') || name.endsWith('.webp');
+  }
+
+  private loadLocalImage(): void {
+    try {
+      getContext(this).resourceManager.getRawFileList('site_images/', (error: BusinessError, value: Array<string>) => {
+        if (error !== null && error !== undefined) {
+          hilog.error(0x0000, TAG, 'getRawFileList failed: %{public}s', JSON.stringify(error));
+          return;
+        }
+        const prefix: string = `${this.site.id}_`;
+        let best: string = '';
+        for (let i = 0; i < value.length; i++) {
+          const entry: string = value[i];
+          const slash: number = entry.lastIndexOf('/');
+          const name: string = slash >= 0 ? entry.substring(slash + 1) : entry;
+          if (name.startsWith(prefix) && this.isImageName(name)) {
+            if (best === '' || name < best) {
+              best = name;
+            }
+          }
+        }
+        if (best !== '') {
+          this.localImage = 'site_images/' + best;
+        }
+      });
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.warn(0x0000, TAG, 'loadLocalImage failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  visual(): ResourceStr {
     if (this.site.images.length > 0 && this.site.images[0].startsWith('https://')) {
       return this.site.images[0];
+    }
+    if (this.localImage !== '') {
+      return $rawfile(this.localImage);
     }
     return '';
   }
 
   build() {
     Column() {
-      if (this.remoteThumb() !== '') {
-        Image(this.remoteThumb())
+      if (this.visual() !== '') {
+        Image(this.visual())
           .width('100%')
           .height(130)
           .objectFit(ImageFit.Cover)

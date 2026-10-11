@@ -10,9 +10,13 @@ import { CloudBizService, AnnouncementInfo, CloudRecommendInfo, DEFAULT_ANNOUNCE
 import { SiteRepository } from '../repository/SiteRepository';
 import { Site } from '../model/Site';
 import { SiteCard } from '../components/SiteCard';
-import { COLOR_PRIMARY, COLOR_TEXT_SECONDARY, COLOR_TEXT_TERTIARY } from '../common/constants/Constants';
+import { ERAS, COLOR_TEXT_SECONDARY, COLOR_TEXT_TERTIARY } from '../common/constants/Constants';
+import { RouteUtil } from '../common/utils/RouteUtil';
+import { SiteImageUtil } from '../common/utils/SiteImageUtil';
 
 const TAG = 'HomePage';
+const INK_COLOR: string = '#1A1A1A';
+const MAX_LIST_COUNT: number = 5;
 
 function goTo(route: string): void {
   router.pushUrl({ url: route })
@@ -30,12 +34,19 @@ struct Index {
   @State loadingDone: boolean = false;
   @State announcements: AnnouncementInfo[] = [];
   @State savedUser: SavedUser | undefined = undefined;
+  @State allSites: Site[] = [];
+  @State filteredSites: Site[] = [];
+  @State activeEra: string = '全部';
+  @State heroIndex: number = 0;
+  private chipList: string[] = ['全部'].concat(ERAS);
   private authSvc: AuthService = new AuthService();
   private cloudSvc: CloudBizService = new CloudBizService();
 
   aboutToAppear(): void {
+    SiteImageUtil.ensureLoaded(getContext(this));
     this.loadRecommend();
     this.loadAnnouncements();
+    this.loadAllSites();
   }
 
   onPageShow(): void {
@@ -64,6 +75,26 @@ struct Index {
         JSON.stringify(error));
       this.announcements = DEFAULT_ANNOUNCEMENTS;
     }
+  }
+
+  async loadAllSites(): Promise<void> {
+    try {
+      const store = await DbHelper.getRdbStore(getContext(this));
+      const svc: SearchService = new SearchService(store);
+      this.allSites = await svc.filterSites({});
+      this.applyEraFilter();
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, 'loadAllSites failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  applyEraFilter(): void {
+    let list: Site[] = this.allSites;
+    if (this.activeEra !== '全部') {
+      list = this.allSites.filter((s: Site) => s.era === this.activeEra);
+    }
+    this.filteredSites = list.slice(0, MAX_LIST_COUNT);
   }
 
   async loadRecommend(): Promise<void> {
@@ -122,30 +153,99 @@ struct Index {
     return ids;
   }
 
+  private heroImage(site: Site): ResourceStr {
+    if (site.images.length > 0 && site.images[0].startsWith('https://')) {
+      return site.images[0];
+    }
+    if (SiteImageUtil.hasLocal(site.id)) {
+      return $rawfile(SiteImageUtil.localPath(site.id));
+    }
+    return '';
+  }
+
+  private heroMeta(site: Site, index: number): string {
+    if (index < this.recommendReasons.length && this.recommendReasons[index] !== '') {
+      return this.recommendReasons[index];
+    }
+    return `${site.era} · ${site.type}`;
+  }
+
+  private displayName(): string {
+    return this.savedUser === undefined ? '游客' : this.savedUser.username;
+  }
+
+  private avatarInitial(): string {
+    const name: string = this.displayName();
+    return name.length > 0 ? name.substring(0, 1) : '游';
+  }
+
+  private siteCountOfActiveEra(): number {
+    if (this.activeEra === '全部') {
+      return this.allSites.length;
+    }
+    return this.allSites.filter((s: Site) => s.era === this.activeEra).length;
+  }
+
   build() {
     Scroll() {
       Column() {
-        Text('黄河记忆')
-          .fontSize(28)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#111827')
-          .width('100%')
-        Text('黄河文化分布式数字档案')
-          .fontSize(13)
-          .fontColor(COLOR_TEXT_TERTIARY)
-          .width('100%')
-          .margin({ top: 4 })
+        // ===== 顶栏：头像 + 问候 + 铃铛 =====
+        Row() {
+          Row({ space: 10 }) {
+            Text(this.avatarInitial())
+              .fontSize(16)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#FFFFFF')
+              .textAlign(TextAlign.Center)
+              .width(38)
+              .height(38)
+              .borderRadius(19)
+              .backgroundColor(INK_COLOR)
+              .onClick(() => {
+                goTo('pages/LoginPage');
+              })
+            Text(`你好，${this.displayName()}`)
+              .fontSize(16)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#374151')
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .onClick(() => {
+                goTo('pages/LoginPage');
+              })
+          }
+          .layoutWeight(1)
 
+          Stack({ alignContent: Alignment.TopEnd }) {
+            Text('🔔')
+              .fontSize(22)
+            if (this.announcements.length > 0) {
+              Circle({ width: 8, height: 8 })
+                .fill('#EF4444')
+                .margin({ top: 1, right: 2 })
+            }
+          }
+          .onClick(() => {
+            if (this.announcements.length > 0) {
+              this.showAnnouncement(this.announcements[0]);
+            }
+          })
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+        .margin({ top: 14 })
+
+        // ===== 公告条 =====
         if (this.announcements.length > 0) {
           Row({ space: 8 }) {
             Text('公告')
-              .fontSize(11)
+              .fontSize(10)
               .fontColor('#FFFFFF')
-              .backgroundColor(COLOR_PRIMARY)
+              .backgroundColor(INK_COLOR)
               .borderRadius(4)
               .padding({ left: 6, right: 6, top: 2, bottom: 2 })
             Text(this.announcements[0].title)
-              .fontSize(13)
+              .fontSize(12)
               .fontColor(COLOR_TEXT_SECONDARY)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -156,115 +256,185 @@ struct Index {
           }
           .width('100%')
           .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-          .backgroundColor('#F5F3FF')
-          .borderRadius(10)
-          .margin({ top: 12 })
+          .backgroundColor('#F7F7F7')
+          .borderRadius(999)
+          .margin({ top: 14 })
           .onClick(() => {
             this.showAnnouncement(this.announcements[0]);
           })
         }
 
-        Grid() {
-          GridItem() {
-            this.navCell('检索', 'pages/SearchPage')
-          }
-          GridItem() {
-            this.navCell('收藏', 'pages/CollectionPage')
-          }
-          GridItem() {
-            this.navCell('同步', 'pages/SyncPanelPage')
-          }
-          GridItem() {
-            this.navCell('图谱', 'pages/GraphPage')
-          }
-          GridItem() {
-            this.navCell('会员', 'pages/VipPage')
-          }
-          GridItem() {
-            Column() {
-              Text(this.savedUser === undefined ? '我的' : `我的·${this.savedUser.username}`)
-                .fontSize(17)
-                .fontWeight(FontWeight.Medium)
-                .fontColor('#111827')
-                .maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
+        // ===== 大标题（两行）=====
+        Column() {
+          Text('探索黄河文明')
+            .fontSize(30)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(INK_COLOR)
+            .lineHeight(38)
+          Text('开启千年之旅')
+            .fontSize(30)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(INK_COLOR)
+            .lineHeight(38)
+          Row({ space: 6 }) {
+            Text('为你推荐')
+              .fontSize(12)
+              .fontColor(COLOR_TEXT_TERTIARY)
+              .letterSpacing(1)
+            if (this.recommendEngine !== '') {
+              Text(this.recommendEngine)
+                .fontSize(10)
+                .fontColor(this.recommendEngine === '云端 AI' ? '#7C3AED' : COLOR_TEXT_TERTIARY)
+                .backgroundColor(this.recommendEngine === '云端 AI' ? '#F5F3FF' : '#F2F4F7')
+                .borderRadius(8)
+                .padding({ left: 6, right: 6, top: 2, bottom: 2 })
             }
-            .justifyContent(FlexAlign.Center)
-            .width('100%')
-            .height('100%')
-            .borderRadius(12)
-            .backgroundColor('#F9FAFB')
-            .onClick(() => {
-              goTo('pages/LoginPage');
-            })
+          }
+          .margin({ top: 8 })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width('100%')
+        .margin({ top: 26 })
+
+        // ===== 朝代分类胶囊（横向可滑动）=====
+        Scroll() {
+          Row({ space: 8 }) {
+            ForEach(this.chipList, (label: string) => {
+              Text(label)
+                .fontSize(13)
+                .fontColor(this.activeEra === label ? '#FFFFFF' : '#6B7280')
+                .fontWeight(this.activeEra === label ? FontWeight.Medium : FontWeight.Normal)
+                .height(32)
+                .textAlign(TextAlign.Center)
+                .padding({ left: 16, right: 16 })
+                .borderRadius(999)
+                .backgroundColor(this.activeEra === label ? INK_COLOR : '#F0F0F0')
+                .onClick(() => {
+                  this.activeEra = label;
+                  this.applyEraFilter();
+                })
+            }, (label: string) => label)
           }
         }
-        .columnsTemplate('1fr 1fr')
-        .rowsTemplate('1fr 1fr 1fr')
-        .height(264)
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
         .width('100%')
-        .margin({ top: 16 })
+        .margin({ top: 18 })
 
+        // ===== 主视觉：推荐遗址大图轮播（右侧出血）=====
+        if (this.recommendSites.length > 0) {
+          Swiper() {
+            ForEach(this.recommendSites, (site: Site, index: number) => {
+              this.heroSlide(site, index)
+            }, (site: Site) => site.id.toString())
+          }
+          .index(this.heroIndex)
+          .loop(true)
+          .autoPlay(true)
+          .interval(4500)
+          .indicator(false)
+          .width('100%')
+          .height(400)
+          .borderRadius(36)
+          .margin({ top: 20 })
+          .onChange((index: number) => {
+            this.heroIndex = index;
+          })
+
+          // ===== 分页圆点 =====
+          Row({ space: 6 }) {
+            ForEach(this.recommendSites, (site: Site, index: number) => {
+              if (index === this.heroIndex) {
+                Row()
+                  .width(18)
+                  .height(5)
+                  .borderRadius(3)
+                  .backgroundColor(INK_COLOR)
+              } else {
+                Circle({ width: 5, height: 5 })
+                  .fill('#D4D4D4')
+              }
+            }, (site: Site) => `${site.id}-${this.heroIndex}`)
+          }
+          .justifyContent(FlexAlign.Center)
+          .width('100%')
+          .margin({ top: 14 })
+        }
+
+        // ===== 3D 数字孪生入口 =====
         Button('进入 3D 数字孪生空间')
           .width('100%')
-          .height(48)
-          .fontSize(16)
-          .backgroundColor(COLOR_PRIMARY)
-          .margin({ top: 16 })
+          .height(50)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#FFFFFF')
+          .backgroundColor(INK_COLOR)
+          .borderRadius(999)
+          .margin({ top: 28 })
           .onClick(() => {
             goTo('pages/TwinScenePage');
           })
 
-        if (this.recommendSites.length > 0) {
+        // ===== 快捷功能入口 =====
+        Row() {
+          this.quickItem('🔍', '检索', 'pages/SearchPage')
+          this.quickItem('⭐', '收藏', 'pages/CollectionPage')
+          this.quickItem('🔄', '同步', 'pages/SyncPanelPage')
+          this.quickItem('🕸️', '图谱', 'pages/GraphPage')
+          this.quickItem('👑', '会员', 'pages/VipPage')
+        }
+        .width('100%')
+        .justifyContent(FlexAlign.SpaceBetween)
+        .margin({ top: 24 })
+
+        // ===== 全部遗址列表 =====
+        if (this.filteredSites.length > 0) {
           Row() {
-            Text('为你推荐')
-              .fontSize(18)
-              .fontWeight(FontWeight.Medium)
-              .fontColor('#111827')
+            Text('全部遗址')
+              .fontSize(20)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(INK_COLOR)
               .layoutWeight(1)
-            if (this.recommendEngine !== '') {
-              Text(this.recommendEngine)
-                .fontSize(11)
-                .fontColor(this.recommendEngine === '云端 AI' ? '#7C3AED' : COLOR_TEXT_TERTIARY)
-                .backgroundColor(this.recommendEngine === '云端 AI' ? '#F5F3FF' : '#F2F4F7')
-                .borderRadius(8)
-                .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-            }
+            Text(`${this.siteCountOfActiveEra()} 处`)
+              .fontSize(12)
+              .fontColor(COLOR_TEXT_TERTIARY)
           }
           .width('100%')
-          .margin({ top: 24 })
-          List({ space: 10 }) {
-            ForEach(this.recommendSites, (site: Site, index: number) => {
+          .alignItems(VerticalAlign.Bottom)
+          .margin({ top: 30 })
+
+          List({ space: 12 }) {
+            ForEach(this.filteredSites, (site: Site) => {
               ListItem() {
-                Column({ space: 6 }) {
-                  SiteCard({ site: site })
-                  if (index < this.recommendReasons.length && this.recommendReasons[index] !== '') {
-                    Text(`AI 理由：${this.recommendReasons[index]}`)
-                      .fontSize(12)
-                      .fontColor('#7C3AED')
-                      .padding({ left: 14, right: 14 })
-                  }
-                }
-                .alignItems(HorizontalAlign.Start)
+                SiteCard({ site: site })
               }
-            }, (site: Site) => site.id.toString())
+            }, (site: Site) => `${site.id}-${this.activeEra}`)
           }
           .width('100%')
-          .margin({ top: 10 })
-        } else if (this.loadingDone) {
-          Text('暂无推荐，去检索发现遗址吧')
+          .margin({ top: 12 })
+          .scrollBar(BarState.Off)
+
+          if (this.siteCountOfActiveEra() > MAX_LIST_COUNT) {
+            Text('查看更多遗址 ›')
+              .fontSize(13)
+              .fontColor(COLOR_TEXT_SECONDARY)
+              .width('100%')
+              .textAlign(TextAlign.Center)
+              .padding({ top: 14, bottom: 6 })
+              .onClick(() => {
+                goTo('pages/SearchPage');
+              })
+          }
+        } else if (this.loadingDone && this.allSites.length === 0) {
+          Text('暂无遗址数据，请先同步数据')
             .fontSize(13)
             .fontColor(COLOR_TEXT_SECONDARY)
             .width('100%')
-            .margin({ top: 24 })
+            .textAlign(TextAlign.Center)
+            .margin({ top: 30 })
         }
 
-        Text('数据来源')
-          .fontSize(18)
-          .fontWeight(FontWeight.Medium)
-          .fontColor('#111827')
-          .width('100%')
-          .margin({ top: 24 })
+        // ===== 数据来源 =====
         Row() {
           Column({ space: 4 }) {
             Text('遗址照片与基础数据来源一览')
@@ -284,18 +454,98 @@ struct Index {
         .width('100%')
         .padding(14)
         .borderRadius(12)
-        .backgroundColor('#F9FAFB')
-        .margin({ top: 10 })
+        .backgroundColor('#FAFAFA')
+        .margin({ top: 30, bottom: 30 })
         .onClick(() => {
           goTo('pages/DataSourcesPage');
         })
       }
-      .padding(16)
+      .padding({ left: 20, right: 20 })
       .width('100%')
     }
     .width('100%')
     .height('100%')
     .scrollBar(BarState.Off)
+  }
+
+  @Builder
+  heroSlide(site: Site, index: number) {
+    Stack() {
+      if (this.heroImage(site) !== '') {
+        Image(this.heroImage(site))
+          .width('100%')
+          .height('100%')
+          .objectFit(ImageFit.Cover)
+          .alt($r('app.media.startIcon'))
+      }      Column() {
+        Row() {
+          Text(`📍 ${site.city}`)
+            .fontSize(12)
+            .fontColor('#FFFFFF')
+            .backgroundColor('rgba(0,0,0,0.35)')
+            .borderRadius(999)
+            .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+        }
+        .margin({ top: 18, left: 18 })
+
+        Blank()
+
+        Column({ space: 8 }) {
+          Text(site.name)
+            .fontSize(26)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#FFFFFF')
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text(this.heroMeta(site, index))
+            .fontSize(12)
+            .fontColor('rgba(255,255,255,0.85)')
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text('探索遗址 →')
+            .fontSize(13)
+            .fontColor('#FFFFFF')
+            .borderRadius(999)
+            .border({ width: 1, color: 'rgba(255,255,255,0.7)' })
+            .padding({ left: 14, right: 14, top: 7, bottom: 7 })
+            .margin({ top: 6 })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .margin({ left: 20, right: 20, bottom: 20 })
+      }
+      .width('100%')
+      .height('100%')
+      .linearGradient({
+        angle: 180,
+        colors: [['rgba(0,0,0,0)', 0.0], ['rgba(0,0,0,0)', 0.45], ['rgba(0,0,0,0.6)', 1.0]]
+      })
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('#2E3A46')
+    .onClick(() => {
+      RouteUtil.goSiteDetail(site.id);
+    })
+  }
+
+  @Builder
+  quickItem(icon: string, label: string, route: string) {
+    Column({ space: 6 }) {
+      Text(icon)
+        .fontSize(20)
+        .width(46)
+        .height(46)
+        .textAlign(TextAlign.Center)
+        .borderRadius(23)
+        .backgroundColor('#F5F5F5')
+      Text(label)
+        .fontSize(11)
+        .fontColor(COLOR_TEXT_SECONDARY)
+    }
+    .alignItems(HorizontalAlign.Center)
+    .onClick(() => {
+      goTo(route);
+    })
   }
 
   private showAnnouncement(item: AnnouncementInfo): void {
@@ -310,25 +560,5 @@ struct Index {
       cancel: () => {
       }
     });
-  }
-
-  @Builder
-  navCell(label: string, route: string) {
-    Column() {
-      Text(label)
-        .fontSize(17)
-        .fontWeight(FontWeight.Medium)
-        .fontColor('#111827')
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-    }
-    .justifyContent(FlexAlign.Center)
-    .width('100%')
-    .height('100%')
-    .borderRadius(12)
-    .backgroundColor('#F9FAFB')
-    .onClick(() => {
-      goTo(route);
-    })
   }
 }
