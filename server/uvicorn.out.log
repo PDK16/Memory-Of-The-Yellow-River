@@ -1,0 +1,5 @@
+INFO:     127.0.0.1:51433 - "GET /assets/latest HTTP/1.1" 200 OK
+INFO:     10.66.2.211:62425 - "GET /announcements HTTP/1.1" 200 OK
+INFO:     10.66.2.211:62425 - "POST /recommend HTTP/1.1" 503 Service Unavailable
+INFO:     10.66.2.211:62503 - "GET /assets/latest HTTP/1.1" 200 OK
+INFO:     10.66.2.211:62503 - "GET /assets/v3/yellow_river_v3.glb HTTP/1.1" 200 OK

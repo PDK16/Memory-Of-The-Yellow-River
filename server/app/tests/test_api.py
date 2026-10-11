@@ -35,6 +35,10 @@ def make_settings(**overrides) -> Settings:
         mimo_model='',
         sites_seed_path=SITES_SEED,
         auto_create_tables=True,
+        oss_key_id='',
+        oss_key_secret='',
+        oss_endpoint='',
+        oss_bucket='',
     )
     values.update(overrides)
     return Settings(**values)
