@@ -9805,3 +9805,49 @@
 
 [2026-10-11T14:16:10.763] [INFO] [74464] - schedule indexing and refresh refCount idle seconds: 3000037ms []
 
+[2026-10-11T14:26:10.765] [INFO] [74464] - schedule indexing and refresh refCount idle seconds: 3600039ms []
+
+[2026-10-11T14:27:45.314] [TRACE] [74464] - Sending request 'aceProject/onExitIndexing'. [ 'Params: {\n    "type": 15,\n    "data": {}\n}' ]
+
+[2026-10-11T14:27:45.316] [INFO] [74464] - current module count: 1 []
+
+[2026-10-11T14:27:45.318] [INFO] [74464] - save project cache start: ~$1791048502296/lsp-server-v2.dat []
+
+[2026-10-11T14:27:45.336] [INFO] [74464] - save project cache cost: 20ms []
+
+[2026-10-11T14:27:45.336] [INFO] [74464] - save project cache end: ~$1791048502296/lsp-server-v2.dat []
+
+[2026-10-11T14:27:45.336] [INFO] [74464] - start save ghost dependency data: 0 files []
+
+[2026-10-11T14:27:45.336] [INFO] [74464] - ghost dependency files is empty, skip ghost dependency saving []
+
+[2026-10-11T14:27:45.336] [INFO] [74464] - end save ghost dependency data []
+
+[2026-10-11T14:27:45.336] [INFO] [74464] - start save modules data []
+
+[2026-10-11T14:27:45.337] [INFO] [74464] - save module data start: ~$1791048502296/lsp-server-0.dat []
+
+[2026-10-11T14:27:45.338] [INFO] [74464] - save module data cost 1ms []
+
+[2026-10-11T14:27:45.338] [INFO] [74464] - save module data end: ~$1791048502296/lsp-server-0.dat []
+
+[2026-10-11T14:27:45.338] [INFO] [74464] - save modules data cost: 2ms []
+
+[2026-10-11T14:27:45.338] [INFO] [74464] - end save modules data []
+
+[2026-10-11T14:27:45.338] [TRACE] [74464] - lsp server indexing save data to backup location finished []
+
+[2026-10-11T14:27:45.347] [TRACE] [74464] - lsp server copy backup files to destination finished []
+
+[2026-10-11T14:27:45.348] [TRACE] [74464] - lsp server indexing cache backup folder deleting finished []
+
+[2026-10-11T14:27:45.348] [INFO] [74464] - lsp server indexingSaveData finished []
+
+[2026-10-11T14:27:45.349] [INFO] [74464] - InitialCssDataProvider dispose []
+
+[2026-10-11T14:27:45.349] [INFO] [74464] - InitialCssDataProvider dispose []
+
+[2026-10-11T14:27:45.349] [TRACE] [74464] - AceJsonLanguageService exit []
+
+[2026-10-11T14:27:45.353] [TRACE] [74464] - onExitIndexing cost: 38ms []
+
