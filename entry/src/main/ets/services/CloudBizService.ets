@@ -37,6 +37,31 @@ export interface PurchaseResult {
   membership: MembershipInfo | null;
 }
 
+/**
+ * 本地兜底公告（与 server/db/seed.sql 保持一致）。
+ * 服务器不可达时首页公告栏回退到该列表，保证模块离线可见。
+ */
+export const DEFAULT_ANNOUNCEMENTS: AnnouncementInfo[] = [
+  {
+    id: 1,
+    title: '欢迎使用黄河记忆',
+    content: '黄河记忆带你纵览仰韶至宋代 35 处黄河流域遗址，支持收藏、笔记与知识图谱。当前为首个云端增强版本。',
+    publishAt: '2026-10-01 09:00:00'
+  },
+  {
+    id: 2,
+    title: '3D 数字孪生场景全新升级',
+    content: '基于真实 GeoJSON 河道数据重新生成 3D 地形，新增年代配色遗址方位柱，欢迎进入数字孪生空间体验沉浸漫游。',
+    publishAt: '2026-10-07 10:00:00'
+  },
+  {
+    id: 3,
+    title: '数据来源与版权说明',
+    content: '遗址数据、河道 GeoJSON 与图片素材的来源及许可详见「设置-数据来源」页面。',
+    publishAt: '2026-09-20 12:00:00'
+  }
+];
+
 interface AnnouncementRaw {
   id?: number;
   title?: string;

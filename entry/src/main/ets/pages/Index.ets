@@ -6,7 +6,7 @@ import { DbHelper } from '../repository/DbHelper';
 import { SearchService } from '../services/SearchService';
 import { RecommendService } from '../services/RecommendService';
 import { AuthService, SavedUser } from '../services/AuthService';
-import { CloudBizService, AnnouncementInfo, CloudRecommendInfo } from '../services/CloudBizService';
+import { CloudBizService, AnnouncementInfo, CloudRecommendInfo, DEFAULT_ANNOUNCEMENTS } from '../services/CloudBizService';
 import { SiteRepository } from '../repository/SiteRepository';
 import { Site } from '../model/Site';
 import { SiteCard } from '../components/SiteCard';
@@ -52,9 +52,17 @@ struct Index {
 
   async loadAnnouncements(): Promise<void> {
     try {
-      this.announcements = await this.cloudSvc.fetchAnnouncements();
+      const list: AnnouncementInfo[] = await this.cloudSvc.fetchAnnouncements();
+      if (list.length > 0) {
+        this.announcements = list;
+      } else {
+        hilog.info(0x0000, TAG, 'server announcements empty, fallback to local defaults');
+        this.announcements = DEFAULT_ANNOUNCEMENTS;
+      }
     } catch (error) {
-      hilog.warn(0x0000, TAG, 'loadAnnouncements failed: %{public}s', JSON.stringify(error));
+      hilog.warn(0x0000, TAG, 'loadAnnouncements failed: %{public}s, fallback to local defaults',
+        JSON.stringify(error));
+      this.announcements = DEFAULT_ANNOUNCEMENTS;
     }
   }
 
