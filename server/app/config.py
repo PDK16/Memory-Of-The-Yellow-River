@@ -30,6 +30,12 @@ class Settings:
     oss_key_secret: str
     oss_endpoint: str
     oss_bucket: str
+    code_dev_mode: bool
+    smtp_host: str
+    smtp_port: int
+    smtp_user: str
+    smtp_pass: str
+    smtp_use_ssl: bool
 
 
 def load_settings() -> Settings:
@@ -49,6 +55,12 @@ def load_settings() -> Settings:
         oss_key_secret=os.environ.get('OSS_ACCESS_KEY_SECRET', ''),
         oss_endpoint=os.environ.get('OSS_ENDPOINT', ''),
         oss_bucket=os.environ.get('OSS_BUCKET', ''),
+        code_dev_mode=os.environ.get('CODE_DEV_MODE', 'true').lower() == 'true',
+        smtp_host=os.environ.get('SMTP_HOST', ''),
+        smtp_port=int(os.environ.get('SMTP_PORT', '465')),
+        smtp_user=os.environ.get('SMTP_USER', ''),
+        smtp_pass=os.environ.get('SMTP_PASS', ''),
+        smtp_use_ssl=os.environ.get('SMTP_USE_SSL', 'true').lower() == 'true',
     )
 
 

@@ -1,16 +1,16 @@
-import { router } from '@kit.ArkUI';
+import { router, display } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { relationalStore } from '@kit.ArkData';
 import { DbHelper } from '../repository/DbHelper';
 import { SearchService } from '../services/SearchService';
 import { RecommendService } from '../services/RecommendService';
-import { AuthService, SavedUser } from '../services/AuthService';
+import { AuthService, SavedUser, UserProfile } from '../services/AuthService';
 import { CloudBizService, AnnouncementInfo, CloudRecommendInfo, DEFAULT_ANNOUNCEMENTS } from '../services/CloudBizService';
 import { SiteRepository } from '../repository/SiteRepository';
 import { Site } from '../model/Site';
 import { SiteCard } from '../components/SiteCard';
-import { ERAS, COLOR_TEXT_SECONDARY, COLOR_TEXT_TERTIARY } from '../common/constants/Constants';
+import { COLOR_TEXT_SECONDARY, COLOR_TEXT_TERTIARY } from '../common/constants/Constants';
 import { RouteUtil } from '../common/utils/RouteUtil';
 import { SiteImageUtil } from '../common/utils/SiteImageUtil';
 
@@ -34,16 +34,28 @@ struct Index {
   @State loadingDone: boolean = false;
   @State announcements: AnnouncementInfo[] = [];
   @State savedUser: SavedUser | undefined = undefined;
+  @State profile: UserProfile | undefined = undefined;
   @State allSites: Site[] = [];
   @State filteredSites: Site[] = [];
   @State activeEra: string = '全部';
   @State heroIndex: number = 0;
-  private chipList: string[] = ['全部'].concat(ERAS);
+  // 悬浮 AI 球（可拖动）
+  @State ballX: number = 0;
+  @State ballY: number = 0;
+  private screenW: number = 0;
+  private screenH: number = 0;
+  private dragStartX: number = 0;
+  private dragStartY: number = 0;
   private authSvc: AuthService = new AuthService();
   private cloudSvc: CloudBizService = new CloudBizService();
 
   aboutToAppear(): void {
     SiteImageUtil.ensureLoaded(getContext(this));
+    const disp: display.Display = display.getDefaultDisplaySync();
+    this.screenW = px2vp(disp.width);
+    this.screenH = px2vp(disp.height);
+    this.ballX = this.screenW - 68;
+    this.ballY = this.screenH - 200;
     this.loadRecommend();
     this.loadAnnouncements();
     this.loadAllSites();
@@ -56,6 +68,11 @@ struct Index {
   async refreshUser(): Promise<void> {
     try {
       this.savedUser = await this.authSvc.loadSaved(getContext(this));
+      if (this.savedUser !== undefined) {
+        this.profile = await this.authSvc.fetchProfile(getContext(this));
+      } else {
+        this.profile = undefined;
+      }
     } catch (error) {
       hilog.warn(0x0000, TAG, 'refreshUser failed: %{public}s', JSON.stringify(error));
     }
@@ -171,12 +188,46 @@ struct Index {
   }
 
   private displayName(): string {
+    if (this.profile !== undefined && this.profile.nickname !== '') {
+      return this.profile.nickname;
+    }
     return this.savedUser === undefined ? '游客' : this.savedUser.username;
   }
 
   private avatarInitial(): string {
+    if (this.profile !== undefined && this.profile.avatarUrl !== '') {
+      return this.profile.avatarUrl;
+    }
     const name: string = this.displayName();
     return name.length > 0 ? name.substring(0, 1) : '游';
+  }
+
+  @Builder
+  topAvatar() {
+    if (this.avatarInitial().startsWith('http')) {
+      Image(this.avatarInitial())
+        .width(38)
+        .height(38)
+        .borderRadius(19)
+        .objectFit(ImageFit.Cover)
+        .alt($r('app.media.startIcon'))
+        .onClick(() => {
+          goTo('pages/LoginPage');
+        })
+    } else {
+      Text(this.avatarInitial())
+        .fontSize(16)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#FFFFFF')
+        .textAlign(TextAlign.Center)
+        .width(38)
+        .height(38)
+        .borderRadius(19)
+        .backgroundColor(INK_COLOR)
+        .onClick(() => {
+          goTo('pages/LoginPage');
+        })
+    }
   }
 
   private siteCountOfActiveEra(): number {
@@ -187,23 +238,13 @@ struct Index {
   }
 
   build() {
-    Scroll() {
-      Column() {
+    Stack() {
+      Scroll() {
+        Column() {
         // ===== 顶栏：头像 + 问候 + 铃铛 =====
         Row() {
           Row({ space: 10 }) {
-            Text(this.avatarInitial())
-              .fontSize(16)
-              .fontWeight(FontWeight.Medium)
-              .fontColor('#FFFFFF')
-              .textAlign(TextAlign.Center)
-              .width(38)
-              .height(38)
-              .borderRadius(19)
-              .backgroundColor(INK_COLOR)
-              .onClick(() => {
-                goTo('pages/LoginPage');
-              })
+            this.topAvatar()
             Text(`你好，${this.displayName()}`)
               .fontSize(16)
               .fontWeight(FontWeight.Medium)
@@ -295,31 +336,6 @@ struct Index {
         .alignItems(HorizontalAlign.Start)
         .width('100%')
         .margin({ top: 26 })
-
-        // ===== 朝代分类胶囊（横向可滑动）=====
-        Scroll() {
-          Row({ space: 8 }) {
-            ForEach(this.chipList, (label: string) => {
-              Text(label)
-                .fontSize(13)
-                .fontColor(this.activeEra === label ? '#FFFFFF' : '#6B7280')
-                .fontWeight(this.activeEra === label ? FontWeight.Medium : FontWeight.Normal)
-                .height(32)
-                .textAlign(TextAlign.Center)
-                .padding({ left: 16, right: 16 })
-                .borderRadius(999)
-                .backgroundColor(this.activeEra === label ? INK_COLOR : '#F0F0F0')
-                .onClick(() => {
-                  this.activeEra = label;
-                  this.applyEraFilter();
-                })
-            }, (label: string) => label)
-          }
-        }
-        .scrollable(ScrollDirection.Horizontal)
-        .scrollBar(BarState.Off)
-        .width('100%')
-        .margin({ top: 18 })
 
         // ===== 主视觉：推荐遗址大图轮播（右侧出血）=====
         if (this.recommendSites.length > 0) {
@@ -466,6 +482,68 @@ struct Index {
     .width('100%')
     .height('100%')
     .scrollBar(BarState.Off)
+
+      this.floatingAiBall()
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  floatingAiBall() {
+    // 青铜古塔造型：青铜渐变圆底 + 象牙白宝塔剪影 + "AI"小徽标
+    Stack({ alignContent: Alignment.BottomEnd }) {
+      Column({ space: 1.5 }) {
+        Rect({ width: 2, height: 5, radiusWidth: 1, radiusHeight: 1 })
+          .fill('#F7EBD3')
+        // 三层塔身（逐层收分）
+        Rect({ width: 7, height: 4.5, radiusWidth: 1, radiusHeight: 1 })
+          .fill('#F7EBD3')
+        Rect({ width: 11, height: 4.5, radiusWidth: 1, radiusHeight: 1 })
+          .fill('#F7EBD3')
+        Rect({ width: 15, height: 4, radiusWidth: 1, radiusHeight: 1 })
+          .fill('#F7EBD3')
+        // 塔基
+        Rect({ width: 18, height: 2.5, radiusWidth: 1, radiusHeight: 1 })
+          .fill('#F7EBD3')
+      }
+      .alignItems(HorizontalAlign.Center)
+      .align(Alignment.Center)
+
+      Text('AI')
+        .fontSize(8)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#3B2410')
+        .backgroundColor('#F5E6C8')
+        .borderRadius(6)
+        .padding({ left: 4, right: 4, top: 1, bottom: 1 })
+        .margin(4)
+    }
+    .width(52)
+    .height(52)
+    .borderRadius(26)
+    .linearGradient({ angle: 160, colors: [['#9C6B30', 0.0], ['#4A2E12', 1.0]] })
+    .border({ width: 1.5, color: 'rgba(247,235,211,0.55)' })
+    .shadow({ radius: 14, color: 'rgba(74,46,18,0.4)', offsetX: 0, offsetY: 4 })
+    .position({ x: this.ballX, y: this.ballY })
+    .onClick(() => {
+      goTo('pages/AiChatPage');
+    })
+    .gesture(
+      PanGesture({ fingers: 1 })
+        .onActionStart((event: GestureEvent) => {
+          this.dragStartX = this.ballX;
+          this.dragStartY = this.ballY;
+        })
+        .onActionUpdate((event: GestureEvent) => {
+          this.ballX = this.dragStartX + event.offsetX;
+          this.ballY = this.dragStartY + event.offsetY;
+        })
+        .onActionEnd(() => {
+          this.ballX = Math.min(Math.max(this.ballX, 8), this.screenW - 60);
+          this.ballY = Math.min(Math.max(this.ballY, 64), this.screenH - 60);
+        })
+    )
   }
 
   @Builder

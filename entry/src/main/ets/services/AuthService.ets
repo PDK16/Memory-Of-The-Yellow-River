@@ -16,6 +16,7 @@ const TAG_LEN: number = 16;
 const STORE_NAME: string = 'auth_store';
 const KEY_TOKEN_BOX: string = 'token_box';
 const KEY_USERNAME: string = 'username';
+const KEY_PROFILE_CACHE: string = 'profile_cache';
 
 export type AuthResult = 'ok' | 'conflict' | 'badCredentials' | 'invalidInput' | 'networkError';
 
@@ -24,8 +25,41 @@ export interface SavedUser {
   token: string;
 }
 
+export interface UserProfile {
+  username: string;
+  nickname: string;
+  avatarUrl: string;
+  gender: string;
+  birthday: string;
+  email: string;
+}
+
+export interface EmailSendResult {
+  ok: boolean;
+  devCode: string;
+  reason: string;
+}
+
 interface TokenRaw {
   token?: string;
+}
+
+interface ProfileRaw {
+  username?: string;
+  nickname?: string | null;
+  avatar_url?: string | null;
+  gender?: string | null;
+  birthday?: string | null;
+  email?: string | null;
+}
+
+interface EmailSendRaw {
+  sent?: boolean;
+  dev_code?: string | null;
+}
+
+interface ErrorDetail {
+  detail?: string;
 }
 
 function stringToBytes(text: string): Uint8Array {
@@ -106,7 +140,19 @@ export class AuthService {
       if (typeof parsed.token !== 'string' || parsed.token === '') {
         return 'networkError';
       }
-      await this.saveToken(context, username, parsed.token);
+      let nameToSave: string = username;
+      if (username.indexOf('@') >= 0) {
+        // 使用邮箱登录时，取服务器上的真实用户名保存
+        const meResp: http.HttpResponse | undefined =
+          await this.requestJson('/auth/me', http.RequestMethod.GET, parsed.token, '');
+        if (meResp !== undefined && meResp.responseCode === 200) {
+          const meRaw: ProfileRaw = JSON.parse(meResp.result as string) as ProfileRaw;
+          if (typeof meRaw.username === 'string' && meRaw.username !== '') {
+            nameToSave = meRaw.username;
+          }
+        }
+      }
+      await this.saveToken(context, nameToSave, parsed.token);
       return 'ok';
     } catch (error) {
       hilog.warn(0x0000, TAG, 'login parse failed: %{public}s', JSON.stringify(error));
@@ -120,7 +166,267 @@ export class AuthService {
     }
     this.prefs!.deleteSync(KEY_TOKEN_BOX);
     this.prefs!.deleteSync(KEY_USERNAME);
+    this.prefs!.deleteSync(KEY_PROFILE_CACHE);
     await this.prefs!.flush();
+  }
+
+  /** 拉取云端资料；网络失败时回退到本地缓存。未登录返回 undefined。 */
+  async fetchProfile(context: common.Context): Promise<UserProfile | undefined> {
+    const saved: SavedUser | undefined = await this.loadSaved(context);
+    if (saved === undefined) {
+      return undefined;
+    }
+    const resp: http.HttpResponse | undefined =
+      await this.requestJson('/auth/me', http.RequestMethod.GET, saved.token, '');
+    if (resp === undefined || resp.responseCode !== 200) {
+      const cached: UserProfile | undefined = this.loadCachedProfile();
+      if (cached !== undefined) {
+        return cached;
+      }
+      return {
+        username: saved.username,
+        nickname: '',
+        avatarUrl: '',
+        gender: '保密',
+        birthday: '',
+        email: ''
+      };
+    }
+    try {
+      const raw: ProfileRaw = JSON.parse(resp.result as string) as ProfileRaw;
+      const profile: UserProfile = {
+        username: typeof raw.username === 'string' ? raw.username : saved.username,
+        nickname: typeof raw.nickname === 'string' ? raw.nickname : '',
+        avatarUrl: typeof raw.avatar_url === 'string' ? raw.avatar_url : '',
+        gender: typeof raw.gender === 'string' ? raw.gender : '保密',
+        birthday: typeof raw.birthday === 'string' ? raw.birthday : '',
+        email: typeof raw.email === 'string' ? raw.email : ''
+      };
+      this.cacheProfile(profile);
+      return profile;
+    } catch (error) {
+      hilog.warn(0x0000, TAG, 'fetchProfile parse failed: %{public}s', JSON.stringify(error));
+      return undefined;
+    }
+  }
+
+  /** 更新云端资料，成功返回 true。 */
+  async updateProfile(context: common.Context, profile: UserProfile): Promise<boolean> {
+    const saved: SavedUser | undefined = await this.loadSaved(context);
+    if (saved === undefined) {
+      return false;
+    }
+    const payload: Record<string, string | null> = {
+      'nickname': profile.nickname,
+      'avatar_url': profile.avatarUrl,
+      'gender': profile.gender,
+      'birthday': profile.birthday === '' ? null : profile.birthday
+    };
+    const body: string = JSON.stringify(payload);
+    const resp: http.HttpResponse | undefined =
+      await this.requestJson('/auth/profile', http.RequestMethod.PUT, saved.token, body);
+    if (resp === undefined || resp.responseCode !== 200) {
+      hilog.warn(0x0000, TAG, 'updateProfile failed, code=%{public}d',
+        resp === undefined ? -1 : resp.responseCode);
+      return false;
+    }
+    this.cacheProfile(profile);
+    return true;
+  }
+
+  /** 发送邮箱验证码。ok=true 时 devCode 为开发模式回传的验证码（可能为空）。 */
+  async sendEmailCode(email: string): Promise<EmailSendResult> {
+    const body: string = JSON.stringify({ email: email });
+    const resp: http.HttpResponse | undefined = await this.postJson('/auth/email/send', body);
+    if (resp === undefined) {
+      return { ok: false, devCode: '', reason: '网络异常，请稍后重试' };
+    }
+    if (resp.responseCode !== 200) {
+      return { ok: false, devCode: '', reason: this.errorDetail(resp) };
+    }
+    try {
+      const raw: EmailSendRaw = JSON.parse(resp.result as string) as EmailSendRaw;
+      const devCode: string = typeof raw.dev_code === 'string' ? raw.dev_code : '';
+      return { ok: true, devCode: devCode, reason: '' };
+    } catch (error) {
+      return { ok: false, devCode: '', reason: '响应解析失败' };
+    }
+  }
+
+  /** 邮箱验证码登录，成功返回空串，失败返回错误信息。 */
+  async emailLogin(context: common.Context, email: string, code: string): Promise<string> {
+    const body: string = JSON.stringify({ email: email, code: code });
+    const resp: http.HttpResponse | undefined = await this.postJson('/auth/email/login', body);
+    if (resp === undefined) {
+      return '网络异常，请确认服务器可达后重试';
+    }
+    if (resp.responseCode !== 200) {
+      return this.errorDetail(resp);
+    }
+    try {
+      const parsed: TokenRaw = JSON.parse(resp.result as string) as TokenRaw;
+      if (typeof parsed.token !== 'string' || parsed.token === '') {
+        return '响应解析失败';
+      }
+      const token: string = parsed.token;
+      const meResp: http.HttpResponse | undefined =
+        await this.requestJson('/auth/me', http.RequestMethod.GET, token, '');
+      let username: string = 'user';
+      if (meResp !== undefined && meResp.responseCode === 200) {
+        const meRaw: ProfileRaw = JSON.parse(meResp.result as string) as ProfileRaw;
+        if (typeof meRaw.username === 'string' && meRaw.username !== '') {
+          username = meRaw.username;
+        }
+      }
+      await this.saveToken(context, username, token);
+      return '';
+    } catch (error) {
+      hilog.warn(0x0000, TAG, 'emailLogin parse failed: %{public}s', JSON.stringify(error));
+      return '登录失败，请重试';
+    }
+  }
+
+  /** 绑定邮箱，成功返回空串，失败返回错误信息。 */
+  async bindEmail(context: common.Context, email: string, code: string): Promise<string> {
+    const saved: SavedUser | undefined = await this.loadSaved(context);
+    if (saved === undefined) {
+      return '请先登录账号';
+    }
+    const body: string = JSON.stringify({ email: email, code: code });
+    const resp: http.HttpResponse | undefined =
+      await this.requestJson('/auth/email/bind', http.RequestMethod.POST, saved.token, body);
+    if (resp === undefined) {
+      return '网络异常，请稍后重试';
+    }
+    if (resp.responseCode !== 200) {
+      return this.errorDetail(resp);
+    }
+    return '';
+  }
+
+  /** 修改登录用户名，成功返回空串（同时更新本地保存的用户名）。 */
+  async updateUsername(context: common.Context, newUsername: string): Promise<string> {
+    const saved: SavedUser | undefined = await this.loadSaved(context);
+    if (saved === undefined) {
+      return '请先登录账号';
+    }
+    const body: string = JSON.stringify({ username: newUsername });
+    const resp: http.HttpResponse | undefined =
+      await this.requestJson('/auth/username', http.RequestMethod.PUT, saved.token, body);
+    if (resp === undefined) {
+      return '网络异常，请稍后重试';
+    }
+    if (resp.responseCode !== 200) {
+      return this.errorDetail(resp);
+    }
+    await this.saveToken(context, newUsername, saved.token);
+    return '';
+  }
+
+  /** 验证原密码是否正确，正确返回空串。 */
+  async verifyOldPassword(context: common.Context, oldPassword: string): Promise<string> {
+    const saved: SavedUser | undefined = await this.loadSaved(context);
+    if (saved === undefined) {
+      return '请先登录账号';
+    }
+    const body: string = JSON.stringify({ old_password: oldPassword });
+    const resp: http.HttpResponse | undefined =
+      await this.requestJson('/auth/password/verify', http.RequestMethod.POST, saved.token, body);
+    if (resp === undefined) {
+      return '网络异常，请稍后重试';
+    }
+    if (resp.responseCode !== 200) {
+      return this.errorDetail(resp);
+    }
+    return '';
+  }
+
+  /** 修改密码（需原密码），成功返回空串。 */
+  async changePassword(context: common.Context, oldPassword: string,
+    newPassword: string): Promise<string> {
+    const saved: SavedUser | undefined = await this.loadSaved(context);
+    if (saved === undefined) {
+      return '请先登录账号';
+    }
+    const body: string = JSON.stringify({ old_password: oldPassword, new_password: newPassword });
+    const resp: http.HttpResponse | undefined =
+      await this.requestJson('/auth/password/change', http.RequestMethod.POST, saved.token, body);
+    if (resp === undefined) {
+      return '网络异常，请稍后重试';
+    }
+    if (resp.responseCode !== 200) {
+      return this.errorDetail(resp);
+    }
+    return '';
+  }
+
+  /** 通过邮箱验证码重置密码（无需登录），成功返回空串。 */
+  async resetPassword(email: string, code: string, newPassword: string): Promise<string> {
+    const body: string = JSON.stringify({ email: email, code: code, new_password: newPassword });
+    const resp: http.HttpResponse | undefined = await this.postJson('/auth/password/reset', body);
+    if (resp === undefined) {
+      return '网络异常，请稍后重试';
+    }
+    if (resp.responseCode !== 200) {
+      return this.errorDetail(resp);
+    }
+    return '';
+  }
+
+  /** 邮箱验证码注册账号（自动生成用户名），成功返回空串。 */
+  async registerByEmail(email: string, code: string, password: string): Promise<string> {
+    const body: string = JSON.stringify({ email: email, code: code, password: password });
+    const resp: http.HttpResponse | undefined = await this.postJson('/auth/email/register', body);
+    if (resp === undefined) {
+      return '网络异常，请稍后重试';
+    }
+    if (resp.responseCode !== 201 && resp.responseCode !== 200) {
+      return this.errorDetail(resp);
+    }
+    return '';
+  }
+
+  private errorDetail(resp: http.HttpResponse): string {
+    try {
+      const parsed: ErrorDetail = JSON.parse(resp.result as string) as ErrorDetail;
+      if (typeof parsed.detail === 'string' && parsed.detail !== '') {
+        return parsed.detail;
+      }
+    } catch (error) {
+      // fallthrough
+    }
+    return '操作失败，请稍后重试';
+  }
+
+  private cacheProfile(profile: UserProfile): void {
+    if (this.prefs !== null) {
+      this.prefs.putSync(KEY_PROFILE_CACHE, JSON.stringify(profile));
+      this.prefs.flush();
+    }
+  }
+
+  private loadCachedProfile(): UserProfile | undefined {
+    if (this.prefs === null) {
+      return undefined;
+    }
+    const raw: preferences.ValueType = this.prefs.getSync(KEY_PROFILE_CACHE, '');
+    if (typeof raw !== 'string' || raw === '') {
+      return undefined;
+    }
+    try {
+      const parsed: ProfileRaw = JSON.parse(raw) as ProfileRaw;
+      const profile: UserProfile = {
+        username: typeof parsed.username === 'string' ? parsed.username : '',
+        nickname: typeof parsed.nickname === 'string' ? parsed.nickname : '',
+        avatarUrl: typeof parsed.avatar_url === 'string' ? parsed.avatar_url : '',
+        gender: typeof parsed.gender === 'string' ? parsed.gender : '保密',
+        birthday: typeof parsed.birthday === 'string' ? parsed.birthday : '',
+        email: typeof parsed.email === 'string' ? parsed.email : ''
+      };
+      return profile;
+    } catch (error) {
+      return undefined;
+    }
   }
 
   /** 读取已保存的登录态（解密失败自动清除）。未登录返回 undefined。 */
@@ -198,6 +504,33 @@ export class AuthService {
     } catch (error) {
       hilog.warn(0x0000, TAG, 'decryptToken failed: %{public}s', JSON.stringify(error));
       return '';
+    }
+  }
+
+  private async requestJson(path: string, method: http.RequestMethod,
+    token: string, body: string): Promise<http.HttpResponse | undefined> {
+    const client: http.HttpRequest = http.createHttp();
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      };
+      const options: http.HttpRequestOptions = {
+        method: method,
+        header: headers,
+        expectDataType: http.HttpDataType.STRING,
+        connectTimeout: 5000,
+        readTimeout: 5000
+      };
+      if (body !== '') {
+        options.extraData = body;
+      }
+      return await client.request(SERVER_BASE + path, options);
+    } catch (error) {
+      hilog.warn(0x0000, TAG, 'requestJson %{public}s failed: %{public}s', path, JSON.stringify(error));
+      return undefined;
+    } finally {
+      client.destroy();
     }
   }
 

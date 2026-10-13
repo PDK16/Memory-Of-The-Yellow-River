@@ -161,9 +161,22 @@ export class DbHelper {
   }
 
   private static async insertPresetTags(store: relationalStore.RdbStore): Promise<void> {
-    const sql: string = `INSERT OR IGNORE INTO tags(name, is_preset) VALUES (?, 1)`;
-    const preset: string[] = ['待实地探访', '已去过', '研究资料'];
     try {
+      const countRows: relationalStore.ResultSet =
+        await store.querySql('SELECT COUNT(*) AS c FROM tags');
+      let count: number = 0;
+      try {
+        if (countRows.goToNextRow()) {
+          count = countRows.getLong(countRows.getColumnIndex('c'));
+        }
+      } finally {
+        countRows.close();
+      }
+      if (count > 0) {
+        return;
+      }
+      const sql: string = `INSERT OR IGNORE INTO tags(name, is_preset) VALUES (?, 1)`;
+      const preset: string[] = ['待实地探访', '已去过', '研究资料'];
       for (let i = 0; i < preset.length; i++) {
         await store.executeSql(sql, [preset[i]]);
       }

@@ -7,6 +7,7 @@ import { SiteRepository } from '../repository/SiteRepository';
 import { UserDataRepository } from '../repository/UserDataRepository';
 import { RecommendService } from '../services/RecommendService';
 import { SyncService } from '../services/SyncService';
+import { CloudSyncService } from '../services/CloudSyncService';
 import { NavigationService, NavResult } from '../services/NavigationService';
 import { Site, PoemEntry } from '../model/Site';
 import { Note } from '../model/Note';
@@ -197,6 +198,7 @@ struct SiteDetailPage {
         this.favId = fav.favorite.id;
         await recSvc.recordAction(this.siteId, 'favorite');
       }
+      CloudSyncService.pushFavorites(getContext(this));
     } catch (error) {
       const err = error as BusinessError;
       hilog.error(0x0000, TAG, 'toggleFavorite failed: %{public}s', JSON.stringify(err));
@@ -284,6 +286,7 @@ struct SiteDetailPage {
         next.push(tagId);
         this.boundTagIds = next;
       }
+      CloudSyncService.pushFavorites(getContext(this));
     } catch (error) {
       const err = error as BusinessError;
       hilog.error(0x0000, TAG, 'toggleTag failed: %{public}s', JSON.stringify(err));

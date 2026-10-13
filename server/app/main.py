@@ -17,11 +17,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from ai_chat_service import AiChatService
 from config import LOCAL_STATIC_DIR, Settings, load_settings
 from database import User, create_session_factory
 from recommend_service import RecommendService, SiteCorpus
-from routers import (build_announcements_router, build_assets_router,
-                     build_auth_router, build_recommend_router,
+from routers import (build_ai_router, build_announcements_router,
+                     build_assets_router, build_auth_router,
+                     build_recommend_router, build_sync_router,
                      build_vip_router)
 from security import SENTINEL_HASH, hash_password
 
@@ -73,12 +75,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     corpus = SiteCorpus(settings.sites_seed_path)
     recommend_service = RecommendService(corpus, settings.mimo_base_url,
                                          settings.mimo_api_key, settings.mimo_model)
+    ai_chat_service = AiChatService(corpus, settings.mimo_base_url,
+                                    settings.mimo_api_key, settings.mimo_model)
 
     app.include_router(build_auth_router(settings, factory))
     app.include_router(build_announcements_router(factory))
     app.include_router(build_vip_router(settings, factory))
     app.include_router(build_assets_router(settings, factory))
     app.include_router(build_recommend_router(recommend_service))
+    app.include_router(build_ai_router(ai_chat_service))
+    app.include_router(build_sync_router(settings, factory))
 
     if LOCAL_STATIC_DIR.is_dir():
         app.mount('/assets', StaticFiles(directory=str(LOCAL_STATIC_DIR)), name='assets')

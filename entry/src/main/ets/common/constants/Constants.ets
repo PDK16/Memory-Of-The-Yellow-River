@@ -33,7 +33,7 @@ export const COLOR_FAVORITE: string = '#F59E0B';
 export const COLOR_DANGER: string = '#DC2626';
 export const COLOR_DEMO: string = '#D97706';
 export const COLOR_PAGE_BG: string = '#FFFFFF';
-// 业务服务器基地址（cpolar 内网穿透公网地址，任何网络环境均可访问；
+// 业务服务器基地址（cpolar 内网穿透公网地址，隧道名 yellowriver；
 // 免费版隧道地址在 cpolar 重启/到期后会变化，届时需同步更新此处）
-export const SERVER_BASE: string = 'http://5445dde8.r5.cpolar.top';
+export const SERVER_BASE: string = 'http://3ae0e54a.r5.cpolar.top';
 

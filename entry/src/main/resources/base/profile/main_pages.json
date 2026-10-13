@@ -11,6 +11,7 @@
     "pages/TwinScenePage",
     "pages/Spike3DPage",
     "pages/LoginPage",
-    "pages/VipPage"
+    "pages/VipPage",
+    "pages/AiChatPage"
   ]
 }

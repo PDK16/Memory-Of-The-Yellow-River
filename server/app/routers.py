@@ -4,20 +4,30 @@ Routers are created via factories so tests can assemble the app against an
 in-memory SQLite database with custom settings.
 """
 
+import random
 import re
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from ai_chat_service import AiChatService, AiChatUnavailable
 from config import Settings, absolute_asset_url
-from database import Announcement, AssetManifest, User, UserMembership, VipPlan, get_db
+from database import (Announcement, AssetManifest, EmailCode, User,
+                      UserChatMessage, UserFavorite, UserMembership,
+                      UserSiteTag, UserTag, VipPlan, get_db)
+from mailer import send_code_email, smtp_configured
 from recommend_service import RecommendService, RecommendUnavailable
-from schemas import (AnnouncementOut, AssetLatestOut, LoginIn, MembershipOut,
-                     PurchaseIn, RecommendIn, RecommendItem, RecommendOut,
-                     RegisterIn, TokenOut, UploadSignIn, UploadSignOut,
-                     UserOut, VipPlanOut)
+from schemas import (AiChatIn, AiChatOut, AnnouncementOut, AssetLatestOut,
+                     ChatHistoryIn, ChatHistoryMessage, EmailBindIn,
+                     EmailLoginIn, EmailRegisterIn, EmailSendIn,
+                     EmailSendOut, GENDERS, LoginIn, MembershipOut,
+                     PasswordChangeIn, PasswordResetIn, PasswordVerifyIn,
+                     ProfileUpdate, PurchaseIn, RecommendIn, RecommendItem,
+                     RecommendOut, RegisterIn, SyncSnapshotIn, TokenOut,
+                     UploadSignIn, UploadSignOut, UserOut, UsernameChangeIn,
+                     VipPlanOut)
 from security import create_token, hash_password, parse_token, verify_password
 
 _OBJECT_KEY_RE = re.compile(r'^app/[A-Za-z0-9][A-Za-z0-9_\-./]*$')
@@ -75,7 +85,14 @@ def build_auth_router(settings: Settings, factory: sessionmaker) -> APIRouter:
 
     @router.post('/login', response_model=TokenOut)
     def login(body: LoginIn, db: Session = Depends(get_db_dep)):
-        user = db.execute(select(User).where(User.username == body.username)).scalar_one_or_none()
+        user = db.execute(
+            select(User).where(User.username == body.username)
+        ).scalar_one_or_none()
+        if user is None and '@' in body.username:
+            # 支持使用绑定邮箱 + 密码登录
+            user = db.execute(
+                select(User).where(User.email == body.username)
+            ).scalar_one_or_none()
         if user is None or not verify_password(body.password, user.password_hash):
             raise HTTPException(status_code=401, detail='wrong username or password')
         token, expires_at = create_token(settings.jwt_secret, settings.jwt_expire_days,
@@ -84,6 +101,171 @@ def build_auth_router(settings: Settings, factory: sessionmaker) -> APIRouter:
 
     @router.get('/me', response_model=UserOut)
     def me(user: User = Depends(require_user)):
+        return user
+
+    @router.put('/profile', response_model=UserOut)
+    def update_profile(body: ProfileUpdate,
+                       user: User = Depends(require_user),
+                       db: Session = Depends(get_db_dep)):
+        target = db.get(User, user.id)
+        if target is None:
+            raise HTTPException(status_code=401, detail='user not found')
+        if body.nickname is not None:
+            target.nickname = body.nickname.strip() or None
+        if body.avatar_url is not None:
+            target.avatar_url = body.avatar_url.strip() or None
+        if body.gender is not None:
+            if body.gender not in GENDERS:
+                raise HTTPException(status_code=400, detail='invalid gender')
+            target.gender = body.gender
+        if body.birthday is not None:
+            target.birthday = body.birthday
+        db.commit()
+        db.refresh(target)
+        return target
+
+    def _consume_email_code(db: Session, email: str, code: str) -> bool:
+        row = db.execute(
+            select(EmailCode)
+            .where(EmailCode.email == email, EmailCode.code == code,
+                   EmailCode.used == 0, EmailCode.expire_at > datetime.now())
+            .order_by(EmailCode.id.desc())
+        ).scalars().first()
+        if row is None:
+            return False
+        row.used = 1
+        db.commit()
+        return True
+
+    @router.post('/email/send', response_model=EmailSendOut)
+    def email_send(body: EmailSendIn, db: Session = Depends(get_db_dep)):
+        recent = db.execute(
+            select(EmailCode).where(EmailCode.email == body.email)
+            .order_by(EmailCode.created_at.desc())
+        ).scalars().first()
+        if recent is not None and datetime.now() - recent.created_at < timedelta(seconds=60):
+            raise HTTPException(status_code=429, detail='发送过于频繁，请稍后再试')
+        code = f'{random.randint(0, 999999):06d}'
+        db.add(EmailCode(email=body.email, code=code,
+                         expire_at=datetime.now() + timedelta(minutes=5)))
+        db.commit()
+        # 已配置 SMTP（如 QQ 邮箱）时真实发送验证码邮件
+        if smtp_configured(settings):
+            try:
+                send_code_email(settings, body.email, code)
+            except Exception:
+                raise HTTPException(status_code=500, detail='邮件发送失败，请稍后重试')
+        return EmailSendOut(sent=True,
+                            dev_code=code if settings.code_dev_mode else None)
+
+    @router.post('/email/login', response_model=TokenOut)
+    def email_login(body: EmailLoginIn, db: Session = Depends(get_db_dep)):
+        if not _consume_email_code(db, body.email, body.code):
+            raise HTTPException(status_code=401, detail='验证码错误或已过期')
+        user = db.execute(
+            select(User).where(User.email == body.email)
+        ).scalar_one_or_none()
+        if user is None:
+            raise HTTPException(status_code=404, detail='该邮箱未绑定账号')
+        token, expires_at = create_token(settings.jwt_secret,
+                                         settings.jwt_expire_days,
+                                         user.id, user.username)
+        return TokenOut(token=token, expires_at=expires_at)
+
+    @router.post('/email/bind', response_model=UserOut)
+    def email_bind(body: EmailBindIn, user: User = Depends(require_user),
+                   db: Session = Depends(get_db_dep)):
+        if not _consume_email_code(db, body.email, body.code):
+            raise HTTPException(status_code=401, detail='验证码错误或已过期')
+        other = db.execute(
+            select(User).where(User.email == body.email)
+        ).scalar_one_or_none()
+        if other is not None and other.id != user.id:
+            raise HTTPException(status_code=409, detail='该邮箱已被其他账号绑定')
+        target = db.get(User, user.id)
+        if target is None:
+            raise HTTPException(status_code=401, detail='user not found')
+        target.email = body.email
+        db.commit()
+        db.refresh(target)
+        return target
+
+    @router.put('/username', response_model=UserOut)
+    def update_username(body: UsernameChangeIn,
+                        user: User = Depends(require_user),
+                        db: Session = Depends(get_db_dep)):
+        target = db.get(User, user.id)
+        if target is None:
+            raise HTTPException(status_code=401, detail='user not found')
+        new_name = body.username.strip()
+        if new_name == target.username:
+            return target
+        exists = db.execute(
+            select(User).where(User.username == new_name)
+        ).scalar_one_or_none()
+        if exists is not None:
+            raise HTTPException(status_code=409, detail='该用户名已被使用')
+        target.username = new_name
+        db.commit()
+        db.refresh(target)
+        return target
+
+    @router.post('/password/verify')
+    def password_verify(body: PasswordVerifyIn, user: User = Depends(require_user)):
+        if not verify_password(body.old_password, user.password_hash):
+            raise HTTPException(status_code=401, detail='原密码错误')
+        return {'ok': True}
+
+    @router.post('/password/change', response_model=UserOut)
+    def password_change(body: PasswordChangeIn,
+                        user: User = Depends(require_user),
+                        db: Session = Depends(get_db_dep)):
+        if not verify_password(body.old_password, user.password_hash):
+            raise HTTPException(status_code=401, detail='原密码错误')
+        target = db.get(User, user.id)
+        if target is None:
+            raise HTTPException(status_code=401, detail='user not found')
+        target.password_hash = hash_password(body.new_password)
+        db.commit()
+        db.refresh(target)
+        return target
+
+    @router.post('/password/reset')
+    def password_reset(body: PasswordResetIn, db: Session = Depends(get_db_dep)):
+        if not _consume_email_code(db, body.email, body.code):
+            raise HTTPException(status_code=401, detail='验证码错误或已过期')
+        user = db.execute(
+            select(User).where(User.email == body.email)
+        ).scalar_one_or_none()
+        if user is None:
+            raise HTTPException(status_code=404, detail='该邮箱未绑定账号')
+        user.password_hash = hash_password(body.new_password)
+        db.commit()
+        return {'ok': True}
+
+    @router.post('/email/register', response_model=UserOut, status_code=201)
+    def email_register(body: EmailRegisterIn, db: Session = Depends(get_db_dep)):
+        if not _consume_email_code(db, body.email, body.code):
+            raise HTTPException(status_code=401, detail='验证码错误或已过期')
+        exists = db.execute(
+            select(User).where(User.email == body.email)
+        ).scalar_one_or_none()
+        if exists is not None:
+            raise HTTPException(status_code=409, detail='该邮箱已注册')
+        # 用户名取邮箱本地部分，清理非法字符；冲突时追加随机数字
+        local = re.sub(r'[^A-Za-z0-9_]', '', body.email.split('@')[0])[:20]
+        if len(local) < 2:
+            local = f'u{local}' if local else 'user'
+        username = local
+        while db.execute(
+                select(User).where(User.username == username)
+        ).scalar_one_or_none() is not None:
+            username = f'{local}{random.randint(1000, 9999)}'
+        user = User(username=username, password_hash=hash_password(body.password),
+                    email=body.email, nickname=local)
+        db.add(user)
+        db.commit()
+        db.refresh(user)
         return user
 
     return router
@@ -209,5 +391,114 @@ def build_recommend_router(service: RecommendService) -> APIRouter:
             engine='mimo',
             items=[RecommendItem(**item) for item in items],
         )
+    return router
+
+
+def build_ai_router(service: AiChatService) -> APIRouter:
+    router = APIRouter(prefix='/ai', tags=['ai'])
+
+    @router.post('/chat', response_model=AiChatOut)
+    def chat(body: AiChatIn):
+        history = [{'role': m.role, 'content': m.content} for m in body.messages]
+        try:
+            reply = service.chat(history)
+        except AiChatUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
+        return AiChatOut(reply=reply, engine='mimo')
+
+    return router
+
+
+def build_sync_router(settings: Settings, factory: sessionmaker) -> APIRouter:
+    """收藏 / 标签 / AI 对话历史的云端同步（全量快照，按账号隔离）。"""
+    router = APIRouter(prefix='/sync', tags=['sync'])
+    require_user = _require_user_factory(settings, factory)
+    get_db_dep = _db_dependency(factory)
+
+    @router.get('/favorites')
+    def get_favorites(user: User = Depends(require_user),
+                      db: Session = Depends(get_db_dep)):
+        favs = db.execute(
+            select(UserFavorite).where(UserFavorite.user_id == user.id)
+            .order_by(UserFavorite.id)
+        ).scalars().all()
+        tag_rows = db.execute(
+            select(UserTag).where(UserTag.user_id == user.id)
+        ).scalars().all()
+        tag_name_by_id = {t.id: t.name for t in tag_rows}
+        binding_rows = db.execute(
+            select(UserSiteTag).where(UserSiteTag.user_id == user.id)
+            .order_by(UserSiteTag.id)
+        ).scalars().all()
+        bindings = [{'tag': tag_name_by_id.get(b.tag_id, ''),
+                     'site_id': b.site_id} for b in binding_rows]
+        used_tag_names = {b['tag'] for b in bindings if b['tag']}
+        return {
+            'favorites': [{'site_id': f.site_id,
+                           'created_at': f.created_at} for f in favs],
+            'tags': sorted({t.name for t in tag_rows} | used_tag_names),
+            'bindings': bindings,
+        }
+
+    @router.put('/favorites')
+    def put_favorites(body: SyncSnapshotIn, user: User = Depends(require_user),
+                      db: Session = Depends(get_db_dep)):
+        valid_tags = []
+        seen = set()
+        for name in body.tags:
+            name = name.strip()
+            if 1 <= len(name) <= 32 and name not in seen:
+                seen.add(name)
+                valid_tags.append(name)
+        for b in body.bindings:
+            name = b.tag.strip()
+            if 1 <= len(name) <= 32 and name not in seen:
+                seen.add(name)
+                valid_tags.append(name)
+        try:
+            db.execute(delete(UserSiteTag).where(UserSiteTag.user_id == user.id))
+            db.execute(delete(UserFavorite).where(UserFavorite.user_id == user.id))
+            db.execute(delete(UserTag).where(UserTag.user_id == user.id))
+            tag_id_by_name = {}
+            for name in valid_tags:
+                row = UserTag(user_id=user.id, name=name)
+                db.add(row)
+                db.flush()
+                tag_id_by_name[name] = row.id
+            for fav in body.favorites:
+                db.add(UserFavorite(user_id=user.id, site_id=fav.site_id,
+                                    created_at=fav.created_at or datetime.now()))
+            for b in body.bindings:
+                tag_id = tag_id_by_name.get(b.tag.strip())
+                if tag_id is not None:
+                    db.add(UserSiteTag(user_id=user.id, tag_id=tag_id,
+                                       site_id=b.site_id))
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        return {'ok': True}
+
+    @router.get('/chat')
+    def get_chat(user: User = Depends(require_user),
+                 db: Session = Depends(get_db_dep)):
+        rows = db.execute(
+            select(UserChatMessage).where(UserChatMessage.user_id == user.id)
+            .order_by(UserChatMessage.id)
+        ).scalars().all()
+        return {'messages': [{'role': r.role, 'content': r.content} for r in rows]}
+
+    @router.put('/chat')
+    def put_chat(body: ChatHistoryIn, user: User = Depends(require_user),
+                 db: Session = Depends(get_db_dep)):
+        try:
+            db.execute(delete(UserChatMessage).where(UserChatMessage.user_id == user.id))
+            for m in body.messages:
+                db.add(UserChatMessage(user_id=user.id, role=m.role, content=m.content))
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        return {'ok': True}
 
     return router

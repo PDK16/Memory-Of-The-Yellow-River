@@ -138,6 +138,14 @@ export class OssAssetService {
     return sign.publicUrl;
   }
 
+  /** 上传任意字节到 OSS（如相册头像），返回公网 https 链接。 */
+  async uploadBytes(token: string, data: Uint8Array, objectKey: string): Promise<string> {
+    const contentType: string = objectKey.endsWith('.png') ? 'image/png' : 'image/jpeg';
+    const sign: UploadSign = await this.fetchUploadSign(token, objectKey, contentType);
+    await this.putToOss(sign.putUrl, data, contentType);
+    return sign.publicUrl;
+  }
+
   /**
    * 批量把 rawfile site_images/ 下 {siteId}_n.jpg 上传到 OSS，
    * 并把 https 链接按文件顺序写回 sites.images；已上传过的（幂等）自动跳过。

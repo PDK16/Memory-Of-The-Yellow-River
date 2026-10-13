@@ -6,38 +6,38 @@
         targetSdkVersion: '26.0.0',
         compatibleSdkVersion: '6.1.1(24)',
         runtimeOS: 'HarmonyOS',
-        "signingConfig": "default",
+        signingConfig: 'default',
         buildOption: {
           strictMode: {
             caseSensitiveCheck: true,
-            useNormalizedOHMUrl: true
-          }
-        }
-      }
+            useNormalizedOHMUrl: true,
+          },
+        },
+      },
     ],
     buildModeSet: [
       {
-        name: 'debug'
+        name: 'debug',
       },
       {
-        name: 'release'
-      }
+        name: 'release',
+      },
     ],
-    "signingConfigs": [
+    signingConfigs: [
       {
-        "name": "default",
-        "type": "HarmonyOS",
-        "material": {
-          "certpath": "C:\\Users\\s'j'x\\.ohos\\config\\default_Memory-Of-The-Yellow-River_8Tj-sWbOu1Sv8CWP3Dg6UB2wZ8i5rOcodrsOe6bUnis=.cer",
-          "keyAlias": "debugKey",
-          "keyPassword": "0000001BBCB3E65A5F79CF64818484B29BC84BBAD616CE737789744D7B8753ED0F5669C44083B420E8B6CA",
-          "profile": "C:\\Users\\s'j'x\\.ohos\\config\\default_Memory-Of-The-Yellow-River_8Tj-sWbOu1Sv8CWP3Dg6UB2wZ8i5rOcodrsOe6bUnis=.p7b",
-          "signAlg": "SHA256withECDSA",
-          "storeFile": "C:\\Users\\s'j'x\\.ohos\\config\\default_Memory-Of-The-Yellow-River_8Tj-sWbOu1Sv8CWP3Dg6UB2wZ8i5rOcodrsOe6bUnis=.p12",
-          "storePassword": "0000001B3E82858BACA1982706B492C9BFDB8C77BEAE53A57298CD249AC8619C7B9B8A94D10E4237209AF7"
-        }
-      }
-    ]
+        name: 'default',
+        type: 'HarmonyOS',
+        material: {
+          certpath: 'C:\\Users\\12425\\.ohos\\config\\default_MemoryOfTheYellowRiver_WLQbrXMCPsNPTHQqVMh0pPYb3mIIJiFZex7vRtmj7E=.cer',
+          keyAlias: 'debugKey',
+          keyPassword: '0000001b76124f42aeb2f1f32385b420f7c8a906573eb3fc7e2cea587520b9de9a3360068bdde6d0e3f3df',
+          profile: 'C:\\Users\\12425\\.ohos\\config\\default_MemoryOfTheYellowRiver_WLQbrXMCPsNPTHQqVMh0pPYb3mIIJiFZex7vRtmj7E=.p7b',
+          signAlg: 'SHA256withECDSA',
+          storeFile: 'C:\\Users\\12425\\.ohos\\config\\default_MemoryOfTheYellowRiver_WLQbrXMCPsNPTHQqVMh0pPYb3mIIJiFZex7vRtmj7E=.p12',
+          storePassword: '0000001b76124f42aeb2f1f32385b420f7c8a906573eb3fc7e2cea587520b9de9a3360068bdde6d0e3f3df',
+        },
+      },
+    ],
   },
   modules: [
     {
