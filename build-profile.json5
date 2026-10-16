@@ -1,0 +1,56 @@
+{
+  app: {
+    products: [
+      {
+        name: 'default',
+        targetSdkVersion: '26.0.0',
+        compatibleSdkVersion: '6.1.1(24)',
+        runtimeOS: 'HarmonyOS',
+        signingConfig: 'default',
+        buildOption: {
+          strictMode: {
+            caseSensitiveCheck: true,
+            useNormalizedOHMUrl: true,
+          },
+        },
+      },
+    ],
+    buildModeSet: [
+      {
+        name: 'debug',
+      },
+      {
+        name: 'release',
+      },
+    ],
+    signingConfigs: [
+      {
+        name: 'default',
+        type: 'HarmonyOS',
+        material: {
+          certpath: 'C:\\Users\\12425\\.ohos\\config\\default_MemoryOfTheYellowRiver_WLQbrXMCPsNPTHQqVMh0pPYb3mIIJiFZex7vRtmj7E=.cer',
+          keyAlias: 'debugKey',
+          keyPassword: '0000001b76124f42aeb2f1f32385b420f7c8a906573eb3fc7e2cea587520b9de9a3360068bdde6d0e3f3df',
+          profile: 'C:\\Users\\12425\\.ohos\\config\\default_MemoryOfTheYellowRiver_WLQbrXMCPsNPTHQqVMh0pPYb3mIIJiFZex7vRtmj7E=.p7b',
+          signAlg: 'SHA256withECDSA',
+          storeFile: 'C:\\Users\\12425\\.ohos\\config\\default_MemoryOfTheYellowRiver_WLQbrXMCPsNPTHQqVMh0pPYb3mIIJiFZex7vRtmj7E=.p12',
+          storePassword: '0000001b76124f42aeb2f1f32385b420f7c8a906573eb3fc7e2cea587520b9de9a3360068bdde6d0e3f3df',
+        },
+      },
+    ],
+  },
+  modules: [
+    {
+      name: 'entry',
+      srcPath: './entry',
+      targets: [
+        {
+          name: 'default',
+          applyToProducts: [
+            'default',
+          ],
+        },
+      ],
+    },
+  ],
+}
