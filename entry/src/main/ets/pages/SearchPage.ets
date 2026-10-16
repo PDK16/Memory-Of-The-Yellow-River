@@ -136,12 +136,19 @@ struct SearchPage {
   build() {
     Column() {
       Row() {
-        Text('←')
-          .fontSize(22)
+        Button('返回')
+          .fontSize(14)
+          .backgroundColor(COLOR_UNSELECTED)
           .fontColor('#111827')
           .onClick(() => {
             router.back();
           })
+        Text('检索')
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#111827')
+          .margin({ left: 12 })
+          .layoutWeight(1)
       }
       .width('100%')
 

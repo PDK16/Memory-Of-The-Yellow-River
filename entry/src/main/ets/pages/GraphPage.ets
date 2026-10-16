@@ -19,6 +19,52 @@ import {
 
 const TAG = 'GraphPage';
 
+@CustomDialog
+struct RenameThemeDialog {
+  controller?: CustomDialogController;
+  @Link nameText: string;
+  confirm: (name: string) => void = (name: string) => {};
+
+  build() {
+    Column({ space: 16 }) {
+      Text('重命名主题')
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#111827')
+      TextInput({ text: this.nameText, placeholder: '输入新的主题名称' })
+        .height(42)
+        .fontSize(14)
+        .backgroundColor('#F3F4F6')
+        .borderRadius(8)
+        .onChange((value: string) => {
+          this.nameText = value;
+        })
+      Row({ space: 12 }) {
+        Button('取消')
+          .layoutWeight(1)
+          .fontSize(14)
+          .backgroundColor(COLOR_UNSELECTED)
+          .fontColor('#374151')
+          .onClick(() => {
+            this.controller?.close();
+          })
+        Button('确定')
+          .layoutWeight(1)
+          .fontSize(14)
+          .backgroundColor('#8B5CF6')
+          .fontColor(Color.White)
+          .onClick(() => {
+            this.confirm(this.nameText);
+            this.controller?.close();
+          })
+      }
+      .width('100%')
+    }
+    .padding(20)
+    .width('92%')
+  }
+}
+
 @Entry
 @Component
 struct GraphPage {
@@ -28,6 +74,18 @@ struct GraphPage {
   @State newThemeName: string = '';
   @State selectedThemeId: number = 0;
   @State loading: boolean = true;
+  @State renameText: string = '';
+  private renamingThemeId: number = 0;
+  private renameDialogController: CustomDialogController = new CustomDialogController({
+    builder: RenameThemeDialog({
+      nameText: this.renameText,
+      confirm: (name: string): void => {
+        this.applyRename(name);
+      }
+    }),
+    autoCancel: true,
+    alignment: DialogAlignment.Center
+  });
 
   aboutToAppear(): void {
     this.refreshAll();
@@ -98,6 +156,35 @@ struct GraphPage {
     this.getUIContext().getPromptAction().showToast({ message: message, duration: 1500 });
   }
 
+  private openRename(theme: ThemeNode): void {
+    this.renamingThemeId = theme.id;
+    this.renameText = theme.name;
+    this.renameDialogController.open();
+  }
+
+  async applyRename(name: string): Promise<void> {
+    const newName: string = name.trim();
+    if (newName === '') {
+      this.showToast('主题名称不能为空');
+      return;
+    }
+    if (this.renamingThemeId === 0) {
+      return;
+    }
+    try {
+      const store = await DbHelper.getRdbStore(getContext(this));
+      const repo: ThemeRepository = new ThemeRepository(store);
+      await repo.renameTheme(this.renamingThemeId, newName);
+      this.renamingThemeId = 0;
+      await this.refreshGraph();
+      this.showToast('重命名成功');
+    } catch (error) {
+      const err = error as BusinessError;
+      hilog.error(0x0000, TAG, 'applyRename failed: %{public}s', JSON.stringify(err));
+      this.showToast('重命名失败，请重试');
+    }
+  }
+
   async deleteTheme(themeId: number): Promise<void> {
     try {
       const store = await DbHelper.getRdbStore(getContext(this));
@@ -161,9 +248,10 @@ struct GraphPage {
     Scroll() {
       Column({ space: 12 }) {
         Row({ space: 12 }) {
-          Text('返回')
+          Button('返回')
             .fontSize(14)
-            .fontColor(COLOR_TEXT_PRIMARY)
+            .backgroundColor(COLOR_UNSELECTED)
+            .fontColor('#111827')
             .onClick(() => {
               router.back();
             })
@@ -220,6 +308,13 @@ struct GraphPage {
                 Text(`${theme.count} 处遗址`)
                   .fontSize(12)
                   .fontColor(COLOR_TEXT_SECONDARY)
+                Text('重命名')
+                  .fontSize(12)
+                  .fontColor(COLOR_PRIMARY)
+                  .padding({ left: 8 })
+                  .onClick(() => {
+                    this.openRename(theme);
+                  })
                 Text('删除')
                   .fontSize(12)
                   .fontColor('#DC2626')
@@ -301,6 +396,7 @@ struct GraphPage {
     }
     .width('100%')
     .height('100%')
+    .align(Alignment.Top)
     .scrollBar(BarState.Off)
   }
 }

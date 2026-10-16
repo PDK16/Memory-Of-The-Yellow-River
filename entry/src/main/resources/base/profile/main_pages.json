@@ -12,6 +12,8 @@
     "pages/Spike3DPage",
     "pages/LoginPage",
     "pages/VipPage",
-    "pages/AiChatPage"
+    "pages/AiChatPage",
+    "pages/NotificationCenterPage",
+    "pages/NotificationDetailPage"
   ]
 }

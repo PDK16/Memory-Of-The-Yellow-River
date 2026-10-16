@@ -57,13 +57,14 @@ def _require_user_factory(settings: Settings, factory: sessionmaker):
 
 
 def _db_dependency(factory: sessionmaker):
-    def dependency() -> Session:
-        db = next(get_db(factory))
+    # 生成器依赖：FastAPI 在响应结束后会继续迭代执行 finally，
+    # 确保 session 关闭、连接归还连接池（否则连接泄漏耗尽 QueuePool）。
+    def dependency():
+        db = factory()
         try:
-            return db
-        except Exception:
+            yield db
+        finally:
             db.close()
-            raise
 
     return dependency
 

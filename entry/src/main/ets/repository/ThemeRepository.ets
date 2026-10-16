@@ -31,6 +31,25 @@ export class ThemeRepository {
     };
   }
 
+  async renameTheme(themeId: number, newName: string): Promise<void> {
+    const trimmed: string = newName.trim();
+    if (trimmed === '') {
+      throw new Error('renameTheme: empty name');
+    }
+    try {
+      const predicates: relationalStore.RdbPredicates =
+        new relationalStore.RdbPredicates('themes');
+      predicates.equalTo('id', themeId);
+      const bucket: relationalStore.ValuesBucket = {
+        'name': trimmed
+      };
+      await this.store.update(bucket, predicates);
+    } catch (error) {
+      hilog.error(0x0000, TAG, 'renameTheme failed: %{public}s', JSON.stringify(error));
+      throw new Error('renameTheme failed');
+    }
+  }
+
   async deleteTheme(themeId: number): Promise<void> {
     try {
       const edgePredicates: relationalStore.RdbPredicates =

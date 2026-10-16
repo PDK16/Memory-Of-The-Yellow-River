@@ -1,4 +1,4 @@
-import { ThemeNode, ThemeEdge } from '../model/Theme';
+﻿import { ThemeNode, ThemeEdge } from '../model/Theme';
 import { Site } from '../model/Site';
 import { RouteUtil } from '../common/utils/RouteUtil';
 
@@ -9,20 +9,69 @@ interface GraphNodePos {
   id: number;
 }
 
+const MIN_SCALE: number = 1;
+const MAX_SCALE: number = 3;
+const SCALE_STEP: number = 0.25;
+const CANVAS_HEIGHT: number = 320;
+
 @Component
 export struct KnowledgeGraphCanvas {
   @Prop @Watch('onDataChange') themes: ThemeNode[] = [];
   @Prop @Watch('onDataChange') edges: ThemeEdge[] = [];
   @Prop @Watch('onDataChange') sites: Site[] = [];
+  @State private zoomed: boolean = false;
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
   private nodePositions: GraphNodePos[] = [];
   private canvasReady: boolean = false;
+  private graphScale: number = MIN_SCALE;
+  private offsetX: number = 0;
+  private offsetY: number = 0;
+  private panStartX: number = 0;
+  private panStartY: number = 0;
 
   onDataChange(): void {
     if (this.canvasReady) {
       this.drawGraph();
     }
+  }
+
+  zoomIn(): void {
+    this.graphScale = Math.min(MAX_SCALE, this.graphScale + SCALE_STEP);
+    this.zoomed = this.graphScale > MIN_SCALE + 0.001;
+    this.clampOffsets();
+    this.drawGraph();
+  }
+
+  zoomOut(): void {
+    this.graphScale = Math.max(MIN_SCALE, this.graphScale - SCALE_STEP);
+    if (this.graphScale <= MIN_SCALE + 0.001) {
+      this.graphScale = MIN_SCALE;
+      this.zoomed = false;
+      this.offsetX = 0;
+      this.offsetY = 0;
+    } else {
+      this.clampOffsets();
+    }
+    this.drawGraph();
+  }
+
+  // 实测：ctx.width/height 本身就是 vp 单位（326.86 × 320），直接使用即可
+  private canvasWidthVp(): number {
+    return this.ctx.width;
+  }
+
+  private canvasHeightVp(): number {
+    return this.ctx.height;
+  }
+
+  private clampOffsets(): void {
+    const w: number = this.canvasWidthVp();
+    const h: number = this.canvasHeightVp();
+    const maxX: number = Math.max(0, w * (this.graphScale - MIN_SCALE) / 2);
+    const maxY: number = Math.max(0, h * (this.graphScale - MIN_SCALE) / 2);
+    this.offsetX = Math.max(-maxX, Math.min(maxX, this.offsetX));
+    this.offsetY = Math.max(-maxY, Math.min(maxY, this.offsetY));
   }
 
   private siteName(siteId: number): string {
@@ -35,8 +84,8 @@ export struct KnowledgeGraphCanvas {
   }
 
   drawGraph(): void {
-    const w: number = this.ctx.width;
-    const h: number = this.ctx.height;
+    const w: number = this.canvasWidthVp();
+    const h: number = this.canvasHeightVp();
     if (w <= 0 || h <= 0) {
       return;
     }
@@ -44,6 +93,16 @@ export struct KnowledgeGraphCanvas {
     this.ctx.fillStyle = '#FFFFFF';
     this.ctx.fillRect(0, 0, w, h);
     this.nodePositions = [];
+
+    // 缩放 + 平移变换（以画布中心为基准）
+    this.ctx.save();
+    // 显式裁剪：缩放/拖动后的绘制严格限制在画布区域内，不遮挡页面下方内容
+    this.ctx.beginPath();
+    this.ctx.rect(0, 0, w, h);
+    this.ctx.clip();
+    this.ctx.translate(w / 2 + this.offsetX, h / 2 + this.offsetY);
+    this.ctx.scale(this.graphScale, this.graphScale);
+    this.ctx.translate(-w / 2, -h / 2);
 
     const themeCount: number = this.themes.length;
     const themePos: number[] = [];
@@ -86,7 +145,6 @@ export struct KnowledgeGraphCanvas {
     }
 
     this.ctx.textAlign = 'center';
-    this.ctx.font = '12px sans-serif';
     for (let i = 0; i < themeCount; i++) {
       const x: number = themePos[i];
       const r: number = 12 + Math.min(10, this.themes[i].count);
@@ -111,6 +169,7 @@ export struct KnowledgeGraphCanvas {
       this.ctx.font = '11px sans-serif';
       this.ctx.fillText(this.siteName(siteIds[i]), x, 220 + 22);
     }
+    this.ctx.restore();
   }
 
   private indexOfTheme(themeId: number): number {
@@ -123,10 +182,15 @@ export struct KnowledgeGraphCanvas {
   }
 
   private onClickHit(x: number, y: number): void {
+    // 屏幕坐标 → 图形坐标（逆变换），均为 vp 单位
+    const w: number = this.canvasWidthVp();
+    const h: number = this.canvasHeightVp();
+    const gx: number = (x - w / 2 - this.offsetX) / this.graphScale + w / 2;
+    const gy: number = (y - h / 2 - this.offsetY) / this.graphScale + h / 2;
     for (let i = 0; i < this.nodePositions.length; i++) {
       const n: GraphNodePos = this.nodePositions[i];
-      const dx: number = n.x - x;
-      const dy: number = n.y - y;
+      const dx: number = n.x - gx;
+      const dy: number = n.y - gy;
       if (dx * dx + dy * dy <= (n.r + 4) * (n.r + 4)) {
         if (n.id > 0) {
           RouteUtil.goSiteDetail(n.id);
@@ -137,15 +201,87 @@ export struct KnowledgeGraphCanvas {
   }
 
   build() {
-    Canvas(this.ctx)
+    Column({ space: 6 }) {
+      Stack({ alignContent: Alignment.End }) {
+        Canvas(this.ctx)
+          .width('100%')
+          .height(CANVAS_HEIGHT)
+          .onReady(() => {
+            this.canvasReady = true;
+            this.drawGraph();
+          })
+          .onClick((event: ClickEvent) => {
+            this.onClickHit(event.x, event.y);
+          })
+
+        // 放大后才出现的拖拽层：按住拖动查看放大部分，点击穿透到画布
+        if (this.zoomed) {
+          Column()
+            .width('100%')
+            .height('100%')
+            .hitTestBehavior(HitTestMode.Transparent)
+            .gesture(
+              PanGesture({ fingers: 1 })
+                .onActionStart((event: GestureEvent) => {
+                  this.panStartX = this.offsetX;
+                  this.panStartY = this.offsetY;
+                })
+                .onActionUpdate((event: GestureEvent) => {
+                  this.offsetX = this.panStartX + event.offsetX;
+                  this.offsetY = this.panStartY + event.offsetY;
+                  this.clampOffsets();
+                  this.drawGraph();
+                })
+            )
+        }
+
+        // ===== 圆形 + / − 缩放按钮 =====
+        Column({ space: 10 }) {
+          Stack() {
+            Column()
+              .width(34)
+              .height(34)
+              .borderRadius(17)
+              .backgroundColor('#FFFFFF')
+              .shadow({ radius: 6, color: 'rgba(0,0,0,0.18)', offsetX: 0, offsetY: 2 })
+            Text('+')
+              .fontSize(20)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#374151')
+          }
+          .onClick(() => {
+            this.zoomIn();
+          })
+
+          Stack() {
+            Column()
+              .width(34)
+              .height(34)
+              .borderRadius(17)
+              .backgroundColor('#FFFFFF')
+              .shadow({ radius: 6, color: 'rgba(0,0,0,0.18)', offsetX: 0, offsetY: 2 })
+            Text('-')
+              .fontSize(20)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#374151')
+          }
+          .onClick(() => {
+            this.zoomOut();
+          })
+        }
+        .margin({ right: 10 })
+      }
       .width('100%')
-      .height(320)
-      .onReady(() => {
-        this.canvasReady = true;
-        this.drawGraph();
-      })
-      .onClick((event: ClickEvent) => {
-        this.onClickHit(event.x, event.y);
-      })
+      .height(CANVAS_HEIGHT)
+      .clip(true)
+
+      Text('点 + / − 缩放图谱，放大后按住图谱拖动查看')
+        .fontSize(11)
+        .fontColor('#9CA3AF')
+        .width('100%')
+        .textAlign(TextAlign.Center)
+        .padding({ left: 8, right: 8, bottom: 6 })
+    }
+    .width('100%')
   }
 }

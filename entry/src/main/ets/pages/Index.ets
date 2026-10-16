@@ -39,7 +39,7 @@ struct Index {
   @State filteredSites: Site[] = [];
   @State activeEra: string = '全部';
   @State heroIndex: number = 0;
-  // 悬浮 AI 球（可拖动）
+  // 悬浮 AI 小机器人（可拖动，遗址考古造型）
   @State ballX: number = 0;
   @State ballY: number = 0;
   private screenW: number = 0;
@@ -267,9 +267,7 @@ struct Index {
             }
           }
           .onClick(() => {
-            if (this.announcements.length > 0) {
-              this.showAnnouncement(this.announcements[0]);
-            }
+            goTo('pages/NotificationCenterPage');
           })
         }
         .width('100%')
@@ -491,33 +489,43 @@ struct Index {
 
   @Builder
   floatingAiBall() {
-    // 青铜古塔造型：青铜渐变圆底 + 象牙白宝塔剪影 + "AI"小徽标
-    Stack({ alignContent: Alignment.BottomEnd }) {
-      Column({ space: 1.5 }) {
-        Rect({ width: 2, height: 5, radiusWidth: 1, radiusHeight: 1 })
+    // 遗址考古小机器人造型：青铜渐变圆底 + 考古探测天线 + 象牙白机器人脸 + "AI"胸牌
+    Stack({ alignContent: Alignment.Center }) {
+      Column() {
+        // 探测天线（顶端信号灯 + 天线杆）
+        Circle({ width: 4, height: 4 })
+          .fill('#F5C97B')
+        Rect({ width: 1.5, height: 4, radiusWidth: 0.75, radiusHeight: 0.75 })
           .fill('#F7EBD3')
-        // 三层塔身（逐层收分）
-        Rect({ width: 7, height: 4.5, radiusWidth: 1, radiusHeight: 1 })
-          .fill('#F7EBD3')
-        Rect({ width: 11, height: 4.5, radiusWidth: 1, radiusHeight: 1 })
-          .fill('#F7EBD3')
-        Rect({ width: 15, height: 4, radiusWidth: 1, radiusHeight: 1 })
-          .fill('#F7EBD3')
-        // 塔基
-        Rect({ width: 18, height: 2.5, radiusWidth: 1, radiusHeight: 1 })
-          .fill('#F7EBD3')
+        // 机器人头部：圆角方脸 + 双眼 + 嘴
+        Column({ space: 2.5 }) {
+          Row({ space: 5 }) {
+            Circle({ width: 4.5, height: 4.5 })
+              .fill('#3B2410')
+            Circle({ width: 4.5, height: 4.5 })
+              .fill('#3B2410')
+          }
+          Rect({ width: 8, height: 1.5, radiusWidth: 0.75, radiusHeight: 0.75 })
+            .fill('#3B2410')
+        }
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .width(25)
+        .height(15)
+        .borderRadius(6)
+        .backgroundColor('#F7EBD3')
+        .margin({ top: 1.5 })
+        // 机身胸牌：深青铜屏幕显示"AI"
+        Text('AI')
+          .fontSize(7)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#F7EBD3')
+          .backgroundColor('#6B4420')
+          .borderRadius(4)
+          .padding({ left: 5, right: 5, top: 2, bottom: 2 })
+          .margin({ top: 2 })
       }
       .alignItems(HorizontalAlign.Center)
-      .align(Alignment.Center)
-
-      Text('AI')
-        .fontSize(8)
-        .fontWeight(FontWeight.Bold)
-        .fontColor('#3B2410')
-        .backgroundColor('#F5E6C8')
-        .borderRadius(6)
-        .padding({ left: 4, right: 4, top: 1, bottom: 1 })
-        .margin(4)
     }
     .width(52)
     .height(52)

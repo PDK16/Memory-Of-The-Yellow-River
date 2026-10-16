@@ -299,8 +299,9 @@ struct CollectionPage {
   build() {
     Column() {
       Row() {
-        Text('←')
-          .fontSize(22)
+        Button('返回')
+          .fontSize(14)
+          .backgroundColor(COLOR_UNSELECTED)
           .fontColor('#111827')
           .onClick(() => {
             router.back();
