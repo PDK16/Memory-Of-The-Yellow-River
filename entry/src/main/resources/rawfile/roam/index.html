@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>黄河遗址 3D 漫游</title>
+  <style>
+    html, body, #cesiumContainer {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    /* 加载遮罩（每个阶段的状态实时显示，便于排查） */
+    #loading {
+      position: fixed;
+      left: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: #0B1220;
+      color: #F5E6C8;
+      font-size: 14px;
+      padding: 0 24px;
+      text-align: center;
+    }
+    #loadingText {
+      white-space: pre-line; /* 支持多行显示探测结果 */
+      line-height: 1.7;
+    }
+    /* 遗址详情悬浮卡片 */
+    #cityCard {
+      position: fixed;
+      left: 12px;
+      bottom: 46px;
+      z-index: 999;
+      width: calc(100% - 24px);
+      max-width: 340px;
+      background: rgba(17, 24, 39, 0.92);
+      color: #FFFFFF;
+      border-radius: 12px;
+      padding: 14px;
+      display: none;
+      font-family: system-ui, sans-serif;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    }
+    #cardTitle {
+      font-size: 16px;
+      font-weight: bold;
+      padding-right: 24px;
+    }
+    #cardDesc {
+      font-size: 12px;
+      line-height: 1.6;
+      color: #D1D5DB;
+      margin-top: 8px;
+    }
+    #cardMeta {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #9CA3AF;
+    }
+    #cardClose {
+      position: absolute;
+      right: 12px;
+      top: 10px;
+      color: #9CA3AF;
+      font-size: 18px;
+      cursor: pointer;
+    }
+    /* 年代色块小标签（卡片元信息行） */
+    .era-chip {
+      display: inline-block;
+      color: #FFFFFF;
+      font-size: 11px;
+      border-radius: 4px;
+      padding: 1px 6px;
+      margin-right: 6px;
+    }
+    /* 右上角年代图例 */
+    #legend {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 998;
+      background: rgba(17, 24, 39, 0.85);
+      color: #F9FAFB;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 11px;
+      font-family: system-ui, sans-serif;
+      line-height: 1.9;
+    }
+    #legend .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #legend .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    /* ==================== 2D 引擎（Leaflet）立标样式 ====================
+       divIcon 结构：图钉圆点（badge，年代配色白字首字）+ 遗址名标签（pin-name） */
+    .city-pin {
+      position: relative;
+    }
+    .city-pin .pin-badge {
+      width: 32px;
+      height: 32px;
+      margin: 0 auto;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    }
+    .city-pin .pin-badge span {
+      transform: rotate(45deg);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: bold;
+      font-family: system-ui, sans-serif;
+    }
+    .city-pin .pin-name {
+      margin-top: 2px;
+      text-align: center;
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: bold;
+      font-family: system-ui, sans-serif;
+      text-shadow: 0 0 3px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.9);
+      white-space: nowrap;
+    }
+    /* 缩放级别 < 8 时隐藏遗址名标签（防止俯瞰全景时密集区域标签互相重叠） */
+    .hide-pin-labels .pin-name {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- 地图容器：3D（CesiumJS）与 2D（Leaflet）共用 -->
+  <div id="cesiumContainer"></div>
+
+  <!-- 加载遮罩：实时显示引擎探测/加载进度 -->
+  <div id="loading">
+    <div style="font-size: 28px">🌏</div>
+    <div id="loadingText">正在初始化…</div>
+  </div>
+
+  <!-- 遗址详情卡片：点立标弹出，ArkTS 漫游模式也会自动弹出 -->
+  <div id="cityCard">
+    <div id="cardTitle"></div>
+    <div id="cardClose" onclick="hideCard()">×</div>
+    <div id="cardMeta"></div>
+    <div id="cardDesc"></div>
+  </div>
+
+  <!-- 年代图例（右上角） -->
+  <div id="legend"></div>
+
+  <script>
+    /* ==================== 1. 数据：35 处黄河流域遗址 ====================
+       与 rawfile/sites_seed.json 保持一致；
+       era 六大年代配色与 App 端 Constants.ets 的 eraColor 调色板一致。 */
+    const SITES = [
+      { name: '仰韶村遗址', era: '仰韶', type: '聚落遗址', city: '三门峡', lon: 111.69, lat: 34.76, desc: '位于渑池县仰韶村的黄河支流台地上，1921年瑞典学者安特生在此发掘，揭开了中国现代考古学的序幕，并以之地名命名了著名的仰韶文化。' },
+      { name: '庙底沟遗址', era: '仰韶', type: '聚落遗址', city: '三门峡', lon: 111.2, lat: 34.77, desc: '位于三门峡市区青龙涧河南岸，以绚丽的花瓣纹彩陶闻名，庙底沟文化是仰韶文化最鼎盛的阶段，其影响西至甘青、东达海岱。' },
+      { name: '北阳平遗址', era: '仰韶', type: '聚落遗址', city: '三门峡', lon: 110.83, lat: 34.52, desc: '位于灵宝市阳平镇铸鼎原一带，是豫西地区最大的仰韶文化聚落，传说黄帝在此铸鼎，被视为探索黄帝时代文化的关键地点。' },
+      { name: '西坡遗址', era: '仰韶', type: '聚落遗址', city: '三门峡', lon: 110.75, lat: 34.55, desc: '位于灵宝市阳平镇，是铸鼎原仰韶聚落群中的特大型中心聚落，发现占地五百余平方米的特大型房址，被称为"仰韶时期的宫殿"。' },
+      { name: '函谷关', era: '周', type: '关隘遗址', city: '三门峡', lon: 110.9, lat: 34.67, desc: '位于灵宝市王垛村，因"关在谷中，深险如函"得名，是黄河岸边最重要的古代关隘之一。' },
+      { name: '虢国墓地', era: '周', type: '墓葬遗址', city: '三门峡', lon: 111.16, lat: 34.79, desc: '位于三门峡市区上村岭，是西周至春秋时期虢国国君及贵族墓地，展示了"唇亡齿寒"典故主角虢国的辉煌。' },
+      { name: '鸿庆寺石窟', era: '汉唐', type: '石窟寺', city: '三门峡', lon: 110.75, lat: 34.64, desc: '位于义马市石佛村，开凿于北魏，是豫西地区现存最早的石窟寺之一，与洛阳龙门石窟有渊源关系。' },
+      { name: '二里头遗址', era: '夏商', type: '都城遗址', city: '洛阳', lon: 112.69, lat: 34.71, desc: '位于偃师区翟镇镇，地处伊洛河交汇的夹河滩地，是探索夏文化最重要的都邑遗址，被誉为"最早的中国"。' },
+      { name: '偃师商城', era: '夏商', type: '城址', city: '洛阳', lon: 112.79, lat: 34.72, desc: '位于偃师城区西南，是商代早期都城级城址，学界多认为即文献记载的"西亳"，为夏商分界提供了标尺。' },
+      { name: '汉魏洛阳城遗址', era: '汉唐', type: '城址', city: '洛阳', lon: 112.6, lat: 34.68, desc: '位于洛阳市东郊，是东汉、曹魏、西晋、北魏相继使用的都城遗址，使用时间近六百年，为丝绸之路上重要的东方起点。' },
+      { name: '隋唐洛阳城遗址', era: '汉唐', type: '城址', city: '洛阳', lon: 112.46, lat: 34.66, desc: '隋唐东都洛阳城，跨洛河两岸，中轴线北起邙山、南抵伊阙，是当时世界上最大的都城之一。' },
+      { name: '龙门石窟', era: '汉唐', type: '石窟寺', city: '洛阳', lon: 112.47, lat: 34.56, desc: '位于洛阳市南郊伊河两岸龙门山与香山，与云冈、敦煌并称中国三大石窟，2000年列入世界文化遗产。' },
+      { name: '白马寺', era: '汉唐', type: '寺庙', city: '洛阳', lon: 112.49, lat: 34.73, desc: '位于洛阳市东郊，创建于东汉永平十一年，是佛教传入中国后兴建的第一座官办寺院，被称为"中国第一古刹"。' },
+      { name: '东周王城', era: '周', type: '城址', city: '洛阳', lon: 112.43, lat: 34.66, desc: '公元前770年周平王东迁洛邑，此后五百余年东周王朝以王城与成周为中心，洛阳由此成为中国历史上建都时间最长的古都之一。' },
+      { name: '汉函谷关', era: '汉唐', type: '关隘遗址', city: '洛阳', lon: 112.11, lat: 34.75, desc: '位于新安县县城东，汉元鼎三年楼船将军杨仆徙关于此，是汉帝国都城门户与丝绸之路西行第一关。' },
+      { name: '王湾遗址', era: '仰韶', type: '聚落遗址', city: '洛阳', lon: 112.35, lat: 34.7, desc: '位于洛阳市涧西区王湾村，地处涧河台地，文化堆积涵盖仰韶到龙山再到二里头，是中原史前文化序列的标尺性遗址。' },
+      { name: '大河村遗址', era: '仰韶', type: '聚落遗址', city: '郑州', lon: 113.7, lat: 34.8, desc: '位于郑州市东北郊，是一处包含仰韶、龙山直至夏商文化的特大型古代聚落，以出土"彩陶双连壶"闻名天下。' },
+      { name: '西山遗址', era: '仰韶', type: '城址', city: '郑州', lon: 113.53, lat: 34.88, desc: '位于郑州市北郊古荥镇，发现于黄土丘陵上的仰韶时代晚期城址，是迄今黄河流域发现的最早古城之一。' },
+      { name: '王城岗遗址', era: '龙山', type: '城址', city: '郑州', lon: 113.05, lat: 34.42, desc: '位于登封市告成镇，地处嵩山南麓颍河岸边，龙山文化晚期大型城址，学界多认为与"禹都阳城"有关。' },
+      { name: '新砦遗址', era: '龙山', type: '聚落遗址', city: '郑州', lon: 113.5, lat: 34.53, desc: '位于新密市刘寨镇，发现介于龙山文化与二里头文化之间的"新砦期"遗存，为夏文化探索补上了关键一环。' },
+      { name: '郑州商城', era: '夏商', type: '都城遗址', city: '郑州', lon: 113.66, lat: 34.75, desc: '商代早期都城遗址，屹立于郑州市中心三千六百年，学界多认为是商汤所都之"亳"，是中国八大古都中城区未移的孤例。' },
+      { name: '小双桥遗址', era: '夏商', type: '祭祀遗址', city: '郑州', lon: 113.62, lat: 34.86, desc: '位于郑州市西北郊，商代中期都邑级遗址，以大规模祭祀遗存闻名，有学者认为即商王仲丁所迁之"隞都"。' },
+      { name: '双槐树遗址', era: '仰韶', type: '聚落遗址', city: '郑州', lon: 113.02, lat: 34.84, desc: '位于巩义市河洛镇，伊洛河汇入黄河的夹角地带，仰韶文化晚期巨型聚落，被专家誉为"河洛古国"。' },
+      { name: '青台遗址', era: '仰韶', type: '聚落遗址', city: '郑州', lon: 113.36, lat: 34.8, desc: '位于荥阳市广武镇，处于黄河南岸的台地上，以发现中国最早期的丝绸实物而闻名。' },
+      { name: '巩义宋陵', era: '宋', type: '墓葬遗址', city: '郑州', lon: 112.97, lat: 34.75, desc: '北宋七帝八陵及陪葬宗室墓群，绵延于巩义市西村、芝田、回郭镇一带的黄土塬上，是中国中部地区规模最大的帝陵群。' },
+      { name: '北宋东京城遗址', era: '宋', type: '城址', city: '开封', lon: 114.31, lat: 34.79, desc: '北宋都城东京汴梁，人口逾百万，是十至十二世纪世界上最大的城市，《清明上河图》所绘市井繁华即在此地。' },
+      { name: '州桥遗址', era: '宋', type: '桥梁遗址', city: '开封', lon: 114.34, lat: 34.79, desc: '位于开封市中心中山路与自由路交叉口地下，是北宋东京城中轴线御街与大运河汴河交汇处的标志性桥梁。' },
+      { name: '开封铁塔', era: '宋', type: '寺庙', city: '开封', lon: 114.36, lat: 34.8, desc: '位于开封市铁塔公园内，本名祐国寺塔，因通体褐色琉璃砖如铁色得名，是现存最高大悠久的琉璃塔。' },
+      { name: '启封故城', era: '周', type: '城址', city: '开封', lon: 114.2, lat: 34.78, desc: '位于开封市祥符区朱仙镇东南，春秋时期郑庄公在此筑城"启拓封疆"，是开封城市之名的源头。' },
+      { name: '鹿台岗遗址', era: '龙山', type: '聚落遗址', city: '开封', lon: 114.75, lat: 34.56, desc: '位于杞县裴村店乡，地处豫东平原，是揭开开封地区史前文化面纱的关键遗址。' },
+      { name: '西水坡遗址', era: '仰韶', type: '墓葬遗址', city: '濮阳', lon: 115.03, lat: 35.76, desc: '位于濮阳县城西南，1987年出土距今六千四百年的蚌塑龙虎图案，被誉为"中华第一龙"，濮阳由此得名"华夏龙都"。' },
+      { name: '戚城遗址', era: '周', type: '城址', city: '濮阳', lon: 115.03, lat: 35.71, desc: '位于濮阳市区，春秋时期卫国重要城邑，诸侯曾七次在此会盟，会盟台遗迹犹存。' },
+      { name: '高城遗址', era: '周', type: '城址', city: '濮阳', lon: 115.4, lat: 35.7, desc: '位于濮阳县高城村，面积逾九百万平方米的春秋城址，多数学者认为即春秋时期卫国的都城帝丘。' },
+      { name: '铁丘遗址', era: '周', type: '聚落遗址', city: '濮阳', lon: 115.01, lat: 35.72, desc: '位于濮阳市区铁丘村，因春秋时期著名的铁丘之战得名，遗址包含仰韶至汉唐多层堆积。' },
+      { name: '仓颉陵', era: '汉唐', type: '祠庙陵墓', city: '濮阳', lon: 115.09, lat: 36.06, desc: '位于南乐县梁村乡，传为黄帝史官仓颉的陵墓与庙宇所在，是中国文字始祖崇拜的重要圣地。' }
+    ];
+
+    /* 年代调色板：与 App 端 Constants.ets 的 eraColor 完全一致 */
+    const ERA_COLORS = {
+      '仰韶': '#E53E3E',
+      '龙山': '#DD6B20',
+      '夏商': '#D69E2E',
+      '周': '#38A169',
+      '汉唐': '#3182CE',
+      '宋': '#805AD5'
+    };
+    function eraColor(era) {
+      return ERA_COLORS[era] || '#8B5CF6';
+    }
+
+    /* 渲染右上角年代图例 */
+    (function renderLegend() {
+      const el = document.getElementById('legend');
+      let html = '<div style="font-weight:bold;margin-bottom:4px">遗址年代</div>';
+      for (const era in ERA_COLORS) {
+        html += '<div class="legend-row"><span class="legend-dot" style="background:' +
+          ERA_COLORS[era] + '"></span>' + era + '</div>';
+      }
+      el.innerHTML = html;
+    })();
+
+    /* ==================== 3. 详情卡片显示/隐藏（3D/2D 引擎共用） ==================== */
+    function showCard(site) {
+      document.getElementById('cardTitle').innerText = '📍 ' + site.name;
+      /* 元信息行：年代色块 + 类型 + 所在城市 */
+      document.getElementById('cardMeta').innerHTML =
+        '<span class="era-chip" style="background:' + eraColor(site.era) + '">' + site.era + '</span>' +
+        site.type + ' · ' + site.city;
+      document.getElementById('cardDesc').innerText = site.desc;
+      document.getElementById('cityCard').style.display = 'block';
+    }
+    function hideCard() {
+      document.getElementById('cityCard').style.display = 'none';
+    }
+
+    /* 供 ArkTS 自动漫游模式调用：按遗址名直接弹出详情卡片（无需点击立标），
+       3D/2D 引擎共用（卡片是 DOM 覆盖层，与引擎无关） */
+    window.showSiteCard = function (name) {
+      for (let i = 0; i < SITES.length; i++) {
+        if (SITES[i].name === name) {
+          showCard(SITES[i]);
+          return;
+        }
+      }
+    };
+
+    /* ==================== 4. 自动漫游序列（3D/2D 引擎通用） ====================
+       由 ArkTS 侧「开始漫游」按钮触发：startAutoRoam(遗址 JSON 数组字符串)。
+       单站节奏：先从上一站的最大视角缩回正常俯瞰（2.5s）并停留约 1s →
+       再平滑飞入本遗址并放到最大（4s）+ 弹详情卡片 + 进度回传 ArkTS →
+       驻留约 7s 后进入下一站，循环播放；stopAutoRoam() 随时停止。 */
+    const ROAM_MAX_ZOOM = 15;    // 遗址"放到最大"的瓦片级别（2D 引擎）
+    const ROAM_NORMAL_ZOOM = 7;  // 正常俯瞰级别（2D 引擎，同初始视角）
+    const ROAM_OUT_MS = 3600;    // 缩小动画 2.5s + 俯瞰停留 1.1s，让"缩回正常"清晰可见
+    const ROAM_STEP_MS = 14400;  // 非首站单站总时长：3.6s 缩小+停留 + 4s 飞入放大 + ~6.8s 驻留
+    const ROAM_FIRST_MS = 11000; // 首站总时长：4s 飞入放大 + 7s 驻留（无需先缩小）
+
+    let roamList = [];          // 当前漫游序列 [{name, lon, lat}]
+    let roamIdx = 0;            // 当前站序号（0 起）
+    let roamFlyTimer = null;    // 缩小→放大飞行链定时器
+    let roamStepTimer = null;   // 站点推进定时器
+
+    /* 到站动作：放大飞入遗址 + 弹详情卡片 + 进度回传 ArkTS 状态条 */
+    function roamArrive(site) {
+      window.mapFlyIn(site.lon, site.lat, 4);
+      window.showSiteCard(site.name);
+      if (window.roamBridge && typeof window.roamBridge.onRoamStep === 'function') {
+        window.roamBridge.onRoamStep(site.name, roamIdx + 1, roamList.length);
+      }
+    }
+
+    /* 单站编排：first=true 直接放大飞入；否则先缩小回正常再放大飞入 */
+    function roamGo(first) {
+      const site = roamList[roamIdx];
+      if (!site) { return; }
+      if (first) {
+        roamArrive(site);
+      } else {
+        window.mapFlyOut(2.5); // 先从最大缩回正常俯瞰
+        roamFlyTimer = setTimeout(function () { // 缩小完成后再放大飞往本站
+          roamArrive(site);
+        }, ROAM_OUT_MS);
+      }
+      roamStepTimer = setTimeout(function () { // 驻留结束进入下一站
+        roamIdx = (roamIdx + 1) % roamList.length;
+        roamGo(false);
+      }, first ? ROAM_FIRST_MS : ROAM_STEP_MS);
+    }
+
+    /* ArkTS → H5：启动自动漫游（参数为遗址 JSON 数组字符串），返回是否成功 */
+    window.startAutoRoam = function (json) {
+      window.stopAutoRoam();
+      try {
+        roamList = JSON.parse(json) || [];
+      } catch (e) {
+        roamList = [];
+      }
+      if (roamList.length === 0) { return false; }
+      roamIdx = 0;
+      roamGo(true);
+      return true;
+    };
+
+    /* ArkTS → H5：停止自动漫游并收起详情卡片 */
+    window.stopAutoRoam = function () {
+      if (roamFlyTimer !== null) { clearTimeout(roamFlyTimer); roamFlyTimer = null; }
+      if (roamStepTimer !== null) { clearTimeout(roamStepTimer); roamStepTimer = null; }
+      roamList = [];
+      hideCard();
+    };
+
+    /* ==================== 2. 3D 引擎初始化（CesiumJS，支持 WebGL 的真机走此路线） ====================
+       两个引擎对外接口完全一致：window.flyToCity + 点击立标弹卡片 + roamBridge 回传。 */
+    function initMap() {
+      /* ---- 2.1 创建 viewer：卫星底图 + 精简 UI（关闭动画/时间轴等演示用不到的控件） ---- */
+      const viewer = new Cesium.Viewer('cesiumContainer', {
+        animation: false,
+        timeline: false,
+        baseLayerPicker: false,
+        geocoder: false,
+        homeButton: false,
+        sceneModePicker: false,
+        navigationHelpButton: false,
+        fullscreenButton: false,
+        infoBox: false,
+        selectionIndicator: false,
+        baseLayer: Cesium.ImageryLayer.fromProviderAsync(
+          Cesium.ArcGisMapServerImageryProvider.fromUrl(
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer'))
+      });
+      viewer.scene.globe.enableLighting = false;
+
+      /* ---- 2.2 初始视角：俯瞰黄河中下游 35 处遗址分布区 ---- */
+      viewer.camera.setView({
+        destination: Cesium.Cartesian3.fromDegrees(112.8, 35.1, 1200000),
+        orientation: { heading: 0.0, pitch: Cesium.Math.toRadians(-90), roll: 0.0 }
+      });
+
+      /* ---- 2.3 添加遗址立标：年代配色图钉（PinBuilder）+ 遗址名标签 ----
+         标签仅在距离 80 万米以内显示（俯瞰全景时防密集重叠） */
+      const pinBuilder = new Cesium.PinBuilder();
+      SITES.forEach(function (c) {
+        const entity = viewer.entities.add({
+          position: Cesium.Cartesian3.fromDegrees(c.lon, c.lat),
+          billboard: {
+            image: pinBuilder.fromText(c.name.charAt(0),
+              Cesium.Color.fromCssColorString(eraColor(c.era)), 48).toDataURL(),
+            verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+            scaleByDistance: new Cesium.NearFarScalar(5e5, 1.0, 2e6, 0.5)
+          },
+          label: {
+            text: c.name,
+            font: '14px system-ui',
+            fillColor: Cesium.Color.WHITE,
+            outlineColor: Cesium.Color.BLACK,
+            outlineWidth: 3,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            pixelOffset: new Cesium.Cartesian2(0, -56),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 800000)
+          }
+        });
+        entity._site = c; // 挂上遗址数据，点击拾取时使用
+      });
+
+      /* ---- 2.4 点击交互：立标弹卡片 + 遗址名回传鸿蒙；空白处收起卡片 ---- */
+      const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+      handler.setInputAction(function (movement) {
+        const picked = viewer.scene.pick(movement.position);
+        if (picked && picked.id && picked.id._site) {
+          showCard(picked.id._site);
+          /* 双向通信之 H5 → 鸿蒙：遗址名回传给 ArkTS 页面展示 */
+          if (window.roamBridge && typeof window.roamBridge.onCityPicked === 'function') {
+            window.roamBridge.onCityPicked(picked.id._site.name);
+          }
+        } else {
+          hideCard(); // 点击空白处收起卡片
+        }
+      }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+      /* ---- 2.5 暴露全局漫游接口 window.flyToCity ----
+         供 ArkTS 侧 webController.runJavaScript('flyToCity(lon,lat,height,duration)') 调用，
+         镜头从当前位置平滑飞行到目标遗址上空（Cesium camera.flyTo） */
+      window.flyToCity = function (lon, lat, height, duration) {
+        viewer.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(
+            Number(lon), Number(lat), Number(height) || 120000),
+          duration: Number(duration) || 4,
+          orientation: { heading: 0.0, pitch: Cesium.Math.toRadians(-35), roll: 0.0 }
+        });
+      };
+
+      /* ---- 2.6 自动漫游原语（3D 引擎）：供第 4 节漫游序列调用 ----
+         mapFlyIn：低空斜视角飞入遗址（"放到最大"）
+         mapFlyOut：从当前位置缩回正常俯瞰高度（竖直向下） */
+      window.mapFlyIn = function (lon, lat, duration) {
+        viewer.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(Number(lon), Number(lat), 1500),
+          orientation: { heading: 0.0, pitch: Cesium.Math.toRadians(-45), roll: 0.0 },
+          duration: Number(duration) || 4
+        });
+      };
+      window.mapFlyOut = function (duration) {
+        const carto = viewer.camera.positionCartographic;
+        viewer.camera.flyTo({
+          destination: Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, 1200000),
+          orientation: { heading: 0.0, pitch: Cesium.Math.toRadians(-90), roll: 0.0 },
+          duration: Number(duration) || 2.5
+        });
+      };
+    }
+
+    /* ==================== 2B. 2D 引擎初始化（Leaflet，无 WebGL 环境走此路线） ====================
+       Canvas 2D + DOM 渲染卫星瓦片，无需 GPU；对外接口与 3D 引擎完全一致：
+       window.flyToCity + 点击立标弹卡片 + roamBridge.onCityPicked 回传。 */
+    function initLeaflet() {
+      /* ---- 2B.1 初始化地图：初始视角俯瞰黄河中下游 35 处遗址分布区 ---- */
+      const map = L.map('cesiumContainer', {
+        attributionControl: false, // 关闭右下角版权条（演示界面精简）
+        minZoom: 4,
+        maxZoom: 17
+      }).setView([35.1, 112.8], 7);
+
+      /* ---- 2B.2 卫星底图：ArcGIS World Imagery 瓦片（免 token，国内实测可达；
+          注意 URL 模板为 {z}/{y}/{x}（ArcGIS 是 级别/行/列 顺序），勿改回 services. 前缀） ---- */
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 17
+      }).addTo(map);
+
+      /* ---- 2B.3 添加遗址立标：年代配色图钉 + 遗址名标签（样式见 head 中 .city-pin） ---- */
+      SITES.forEach(function (c) {
+        const icon = L.divIcon({
+          className: 'city-pin',
+          html: '<div class="pin-badge" style="background:' + eraColor(c.era) + '"><span>' +
+            c.name.charAt(0) + '</span></div>' +
+            '<div class="pin-name">' + c.name + '</div>',
+          iconSize: [64, 52],
+          iconAnchor: [32, 46] // 锚点在图钉针尖处
+        });
+        const marker = L.marker([c.lat, c.lon], { icon: icon }).addTo(map);
+        marker.on('click', function () {
+          showCard(c); // 弹详情卡片（与 3D 引擎共用）
+          /* 双向通信之 H5 → 鸿蒙：遗址名回传给 ArkTS 页面展示 */
+          if (window.roamBridge && typeof window.roamBridge.onCityPicked === 'function') {
+            window.roamBridge.onCityPicked(c.name);
+          }
+        });
+      });
+
+      /* 点击地图空白处收起卡片 */
+      map.on('click', function () {
+        hideCard();
+      });
+
+      /* 缩放级别 < 8 时隐藏遗址名标签（防止俯瞰全景时密集区域标签互相重叠） */
+      function refreshLabels() {
+        const el = document.getElementById('cesiumContainer');
+        if (map.getZoom() < 8) {
+          el.classList.add('hide-pin-labels');
+        } else {
+          el.classList.remove('hide-pin-labels');
+        }
+      }
+      map.on('zoomend', refreshLabels);
+      refreshLabels();
+
+      /* ---- 2B.4 暴露全局漫游接口 window.flyToCity（与 3D 引擎签名一致） ----
+         镜头高度按对数映射为瓦片缩放级别后调用 map.flyTo 平滑飞行 */
+      window.flyToCity = function (lon, lat, height, duration) {
+        const h = Number(height) || 160000;
+        const zoom = Math.max(4, Math.min(14, Math.round(Math.log2(25600000 / h))));
+        map.flyTo([Number(lat), Number(lon)], zoom, {
+          duration: Number(duration) || 4
+        });
+      };
+
+      /* ---- 2B.5 自动漫游原语（2D 引擎，与 3D 引擎签名一致）：供第 4 节漫游序列调用 ----
+         mapFlyIn：飞入遗址并放大到 ROAM_MAX_ZOOM（"放到最大"）
+         mapFlyOut：以当前位置为中心缩回 ROAM_NORMAL_ZOOM 正常俯瞰 */
+      window.mapFlyIn = function (lon, lat, duration) {
+        map.flyTo([Number(lat), Number(lon)], ROAM_MAX_ZOOM, {
+          duration: Number(duration) || 4
+        });
+      };
+      window.mapFlyOut = function (duration) {
+        map.flyTo(map.getCenter(), ROAM_NORMAL_ZOOM, {
+          duration: Number(duration) || 2.5
+        });
+      };
+    }
+
+    /* ==================== 5. 启动引导：WebGL 探测 → 3D/2D 引擎自动降级 ====================
+       先探测 ArkWeb 是否支持 WebGL（模拟器实测不支持，真机支持）：
+       支持 → 加载 CesiumJS 走 3D 路线；不支持/加载失败 → 加载 Leaflet 走 2D 卫星图路线。 */
+    function setLoading(text) {
+      document.getElementById('loadingText').innerText = text;
+    }
+    function hideLoading() {
+      document.getElementById('loading').style.display = 'none';
+    }
+    function reportError(msg) {
+      setLoading('⚠️ ' + msg);
+      if (window.roamBridge && typeof window.roamBridge.onMapError === 'function') {
+        window.roamBridge.onMapError(msg);
+      }
+    }
+
+    /* 动态加载 script/css，多 CDN 依次回退（任一成功即 resolve） */
+    function loadScript(urls) {
+      return new Promise(function (resolve, reject) {
+        let i = 0;
+        function tryNext() {
+          if (i >= urls.length) { reject(new Error('all cdn failed')); return; }
+          const url = urls[i++];
+          const s = document.createElement('script');
+          s.src = url;
+          s.onload = function () { resolve(url); };
+          s.onerror = function () { s.remove(); tryNext(); };
+          document.head.appendChild(s);
+        }
+        tryNext();
+      });
+    }
+    function loadCss(urls) {
+      return new Promise(function (resolve) {
+        let i = 0;
+        function tryNext() {
+          if (i >= urls.length) { resolve(); return; }
+          const url = urls[i++];
+          const link = document.createElement('link');
+          link.rel = 'stylesheet';
+          link.href = url;
+          link.onload = function () { resolve(); };
+          link.onerror = function () { link.remove(); tryNext(); };
+          document.head.appendChild(link);
+        }
+        tryNext();
+      });
+    }
+
+    /* WebGL 探测：webgl2 / webgl1 各试一次 */
+    function detectWebGL() {
+      const canvas = document.createElement('canvas');
+      return !!(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+    }
+
+    async function boot() {
+      setLoading('正在探测 WebGL 支持…');
+      const hasWebGL = detectWebGL();
+      if (hasWebGL) {
+        setLoading('支持 WebGL，加载 3D 引擎 CesiumJS…');
+        try {
+          await loadCss([
+            'https://cesium.com/downloads/cesiumjs/releases/1.119/Build/Cesium/Widgets/widgets.css',
+            'https://unpkg.com/cesium@1.119/Build/Cesium/Widgets/widgets.css',
+            'https://cdn.jsdelivr.net/npm/cesium@1.119/Build/Cesium/Widgets/widgets.css'
+          ]);
+          await loadScript([
+            'https://cesium.com/downloads/cesiumjs/releases/1.119/Build/Cesium/Cesium.js',
+            'https://unpkg.com/cesium@1.119/Build/Cesium/Cesium.js',
+            'https://cdn.jsdelivr.net/npm/cesium@1.119/Build/Cesium/Cesium.js'
+          ]);
+          initMap();
+          hideLoading();
+          return;
+        } catch (e) {
+          /* 3D 引擎加载失败：降级 2D，继续往下走 */
+          setLoading('3D 引擎加载失败，切换 2D 引擎 Leaflet…');
+        }
+      } else {
+        setLoading('当前环境不支持 WebGL，使用 2D 卫星图引擎 Leaflet…');
+      }
+      try {
+        await loadCss([
+          'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+          'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css',
+          'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'
+        ]);
+        await loadScript([
+          'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+          'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js',
+          'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'
+        ]);
+        initLeaflet();
+        hideLoading();
+      } catch (e) {
+        reportError('地图引擎加载失败，请检查网络后重试');
+      }
+    }
+    boot();
+  </script>
+</body>
+</html>

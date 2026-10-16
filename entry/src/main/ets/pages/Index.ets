@@ -389,6 +389,20 @@ struct Index {
             goTo('pages/TwinScenePage');
           })
 
+        // ===== 遗址 3D 漫游入口（Web 组件 + CesiumJS/Leaflet 双引擎地图） =====
+        Button('开启遗址 3D 漫游')
+          .width('100%')
+          .height(50)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#FFFFFF')
+          .backgroundColor('#7C3AED')
+          .borderRadius(999)
+          .margin({ top: 12 })
+          .onClick(() => {
+            goTo('pages/RoamPage');
+          })
+
         // ===== 快捷功能入口 =====
         Row() {
           this.quickItem('🔍', '检索', 'pages/SearchPage')
