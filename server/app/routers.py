@@ -4,6 +4,7 @@ Routers are created via factories so tests can assemble the app against an
 in-memory SQLite database with custom settings.
 """
 
+import json
 import random
 import re
 from datetime import datetime, timedelta
@@ -16,7 +17,8 @@ from ai_chat_service import AiChatService, AiChatUnavailable
 from config import Settings, absolute_asset_url
 from database import (Announcement, AssetManifest, EmailCode, User,
                       UserChatMessage, UserFavorite, UserMembership,
-                      UserSiteTag, UserTag, VipPlan, get_db)
+                      UserNotificationDelete, UserSiteTag, UserTag, UserTheme,
+                      VipPlan, get_db)
 from mailer import send_code_email, smtp_configured
 from recommend_service import RecommendService, RecommendUnavailable
 from schemas import (AiChatIn, AiChatOut, AnnouncementOut, AssetLatestOut,
@@ -25,7 +27,8 @@ from schemas import (AiChatIn, AiChatOut, AnnouncementOut, AssetLatestOut,
                      EmailSendOut, GENDERS, LoginIn, MembershipOut,
                      PasswordChangeIn, PasswordResetIn, PasswordVerifyIn,
                      ProfileUpdate, PurchaseIn, RecommendIn, RecommendItem,
-                     RecommendOut, RegisterIn, SyncSnapshotIn, TokenOut,
+                     RecommendOut, RegisterIn, SyncFavoritesIn,
+                     SyncNotificationDeletesIn, SyncThemesIn, TokenOut,
                      UploadSignIn, UploadSignOut, UserOut, UsernameChangeIn,
                      VipPlanOut)
 from security import create_token, hash_password, parse_token, verify_password
@@ -411,17 +414,31 @@ def build_ai_router(service: AiChatService) -> APIRouter:
 
 
 def build_sync_router(settings: Settings, factory: sessionmaker) -> APIRouter:
-    """收藏 / 标签 / AI 对话历史的云端同步（全量快照，按账号隔离）。"""
+    """收藏 / 标签 / 图谱主题 / 通知删除状态 / AI 对话历史的云端同步。
+
+    除对话历史为整体覆盖外，其余均为记录级 LWW（updated_at_ms 新者胜，
+    相等时云端胜），删除以墓碑记录（deleted=1）表示，保证离线删除也能同步。
+    """
     router = APIRouter(prefix='/sync', tags=['sync'])
     require_user = _require_user_factory(settings, factory)
     get_db_dep = _db_dependency(factory)
+
+    def _ensure_tag(db: Session, user_id: int, name: str,
+                    updated_at_ms: int) -> UserTag:
+        tag = db.execute(
+            select(UserTag).where(UserTag.user_id == user_id, UserTag.name == name)
+        ).scalars().first()
+        if tag is None:
+            tag = UserTag(user_id=user_id, name=name, updated_at_ms=updated_at_ms)
+            db.add(tag)
+            db.flush()
+        return tag
 
     @router.get('/favorites')
     def get_favorites(user: User = Depends(require_user),
                       db: Session = Depends(get_db_dep)):
         favs = db.execute(
             select(UserFavorite).where(UserFavorite.user_id == user.id)
-            .order_by(UserFavorite.id)
         ).scalars().all()
         tag_rows = db.execute(
             select(UserTag).where(UserTag.user_id == user.id)
@@ -429,51 +446,182 @@ def build_sync_router(settings: Settings, factory: sessionmaker) -> APIRouter:
         tag_name_by_id = {t.id: t.name for t in tag_rows}
         binding_rows = db.execute(
             select(UserSiteTag).where(UserSiteTag.user_id == user.id)
-            .order_by(UserSiteTag.id)
         ).scalars().all()
-        bindings = [{'tag': tag_name_by_id.get(b.tag_id, ''),
-                     'site_id': b.site_id} for b in binding_rows]
-        used_tag_names = {b['tag'] for b in bindings if b['tag']}
-        return {
-            'favorites': [{'site_id': f.site_id,
-                           'created_at': f.created_at} for f in favs],
-            'tags': sorted({t.name for t in tag_rows} | used_tag_names),
-            'bindings': bindings,
-        }
+        tags_by_site: dict = {}
+        bound_tag_ids = set()
+        for b in binding_rows:
+            name = tag_name_by_id.get(b.tag_id)
+            if name is None:
+                continue
+            tags_by_site.setdefault(b.site_id, []).append(name)
+            bound_tag_ids.add(b.tag_id)
+        favorite_records = []
+        for f in sorted(favs, key=lambda r: r.site_id):
+            favorite_records.append({
+                'site_id': f.site_id,
+                'created_at_ms': int(f.created_at.timestamp() * 1000)
+                if f.created_at else None,
+                'updated_at_ms': f.updated_at_ms or 0,
+                'deleted': bool(f.deleted),
+                'tags': sorted(set(tags_by_site.get(f.site_id, []))),
+            })
+        loose_tags = []
+        for t in tag_rows:
+            if t.id not in bound_tag_ids:
+                loose_tags.append({
+                    'name': t.name,
+                    'updated_at_ms': t.updated_at_ms or 0,
+                    'deleted': bool(t.deleted),
+                })
+        return {'favorites': favorite_records, 'loose_tags': loose_tags}
 
     @router.put('/favorites')
-    def put_favorites(body: SyncSnapshotIn, user: User = Depends(require_user),
+    def put_favorites(body: SyncFavoritesIn, user: User = Depends(require_user),
                       db: Session = Depends(get_db_dep)):
-        valid_tags = []
-        seen = set()
-        for name in body.tags:
-            name = name.strip()
-            if 1 <= len(name) <= 32 and name not in seen:
-                seen.add(name)
-                valid_tags.append(name)
-        for b in body.bindings:
-            name = b.tag.strip()
-            if 1 <= len(name) <= 32 and name not in seen:
-                seen.add(name)
-                valid_tags.append(name)
         try:
-            db.execute(delete(UserSiteTag).where(UserSiteTag.user_id == user.id))
-            db.execute(delete(UserFavorite).where(UserFavorite.user_id == user.id))
-            db.execute(delete(UserTag).where(UserTag.user_id == user.id))
-            tag_id_by_name = {}
-            for name in valid_tags:
-                row = UserTag(user_id=user.id, name=name)
-                db.add(row)
-                db.flush()
-                tag_id_by_name[name] = row.id
-            for fav in body.favorites:
-                db.add(UserFavorite(user_id=user.id, site_id=fav.site_id,
-                                    created_at=fav.created_at or datetime.now()))
-            for b in body.bindings:
-                tag_id = tag_id_by_name.get(b.tag.strip())
-                if tag_id is not None:
-                    db.add(UserSiteTag(user_id=user.id, tag_id=tag_id,
-                                       site_id=b.site_id))
+            for rec in body.favorites:
+                existing = db.execute(
+                    select(UserFavorite).where(UserFavorite.user_id == user.id,
+                                               UserFavorite.site_id == rec.site_id)
+                ).scalars().first()
+                if existing is not None and (existing.updated_at_ms or 0) >= rec.updated_at_ms:
+                    continue
+                created = datetime.now()
+                if rec.created_at_ms:
+                    try:
+                        created = datetime.fromtimestamp(rec.created_at_ms / 1000)
+                    except (OSError, OverflowError, ValueError):
+                        created = datetime.now()
+                if existing is None:
+                    existing = UserFavorite(user_id=user.id, site_id=rec.site_id,
+                                            created_at=created,
+                                            updated_at_ms=rec.updated_at_ms,
+                                            deleted=1 if rec.deleted else 0)
+                    db.add(existing)
+                else:
+                    existing.created_at = created
+                    existing.updated_at_ms = rec.updated_at_ms
+                    existing.deleted = 1 if rec.deleted else 0
+                db.execute(delete(UserSiteTag).where(UserSiteTag.user_id == user.id,
+                                                     UserSiteTag.site_id == rec.site_id))
+                if not rec.deleted:
+                    seen_names = set()
+                    for name in rec.tags:
+                        name = name.strip()
+                        if not (1 <= len(name) <= 32) or name in seen_names:
+                            continue
+                        seen_names.add(name)
+                        tag = _ensure_tag(db, user.id, name, rec.updated_at_ms)
+                        db.add(UserSiteTag(user_id=user.id, tag_id=tag.id,
+                                           site_id=rec.site_id))
+            for rec in body.loose_tags:
+                name = rec.name.strip()
+                if not (1 <= len(name) <= 32):
+                    continue
+                existing = db.execute(
+                    select(UserTag).where(UserTag.user_id == user.id,
+                                          UserTag.name == name)
+                ).scalars().first()
+                if existing is not None and (existing.updated_at_ms or 0) >= rec.updated_at_ms:
+                    continue
+                if existing is None:
+                    existing = UserTag(user_id=user.id, name=name,
+                                       updated_at_ms=rec.updated_at_ms,
+                                       deleted=1 if rec.deleted else 0)
+                    db.add(existing)
+                else:
+                    existing.updated_at_ms = rec.updated_at_ms
+                    existing.deleted = 1 if rec.deleted else 0
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        return {'ok': True}
+
+    @router.get('/themes')
+    def get_themes(user: User = Depends(require_user),
+                   db: Session = Depends(get_db_dep)):
+        rows = db.execute(
+            select(UserTheme).where(UserTheme.user_id == user.id)
+        ).scalars().all()
+        themes = []
+        for r in sorted(rows, key=lambda x: x.client_id):
+            try:
+                sites = json.loads(r.sites or '[]')
+            except Exception:
+                sites = []
+            themes.append({
+                'client_id': r.client_id,
+                'name': r.name,
+                'description': r.description or '',
+                'sites': sites,
+                'updated_at_ms': r.updated_at_ms or 0,
+                'deleted': bool(r.deleted),
+            })
+        return {'themes': themes}
+
+    @router.put('/themes')
+    def put_themes(body: SyncThemesIn, user: User = Depends(require_user),
+                   db: Session = Depends(get_db_dep)):
+        try:
+            for rec in body.themes:
+                existing = db.execute(
+                    select(UserTheme).where(UserTheme.user_id == user.id,
+                                            UserTheme.client_id == rec.client_id)
+                ).scalars().first()
+                if existing is not None and (existing.updated_at_ms or 0) >= rec.updated_at_ms:
+                    continue
+                if existing is None:
+                    existing = UserTheme(user_id=user.id, client_id=rec.client_id,
+                                         name=rec.name, description=rec.description,
+                                         sites=json.dumps(sorted(set(rec.sites))),
+                                         updated_at_ms=rec.updated_at_ms,
+                                         deleted=1 if rec.deleted else 0)
+                    db.add(existing)
+                else:
+                    existing.name = rec.name
+                    existing.description = rec.description
+                    existing.sites = json.dumps(sorted(set(rec.sites)))
+                    existing.updated_at_ms = rec.updated_at_ms
+                    existing.deleted = 1 if rec.deleted else 0
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        return {'ok': True}
+
+    @router.get('/notifications')
+    def get_notification_deletes(user: User = Depends(require_user),
+                                 db: Session = Depends(get_db_dep)):
+        rows = db.execute(
+            select(UserNotificationDelete)
+            .where(UserNotificationDelete.user_id == user.id)
+        ).scalars().all()
+        return {'deleted': [
+            {'announcement_id': r.announcement_id,
+             'updated_at_ms': r.updated_at_ms or 0}
+            for r in rows
+        ]}
+
+    @router.put('/notifications')
+    def put_notification_deletes(body: SyncNotificationDeletesIn,
+                                 user: User = Depends(require_user),
+                                 db: Session = Depends(get_db_dep)):
+        try:
+            for rec in body.deleted:
+                existing = db.execute(
+                    select(UserNotificationDelete).where(
+                        UserNotificationDelete.user_id == user.id,
+                        UserNotificationDelete.announcement_id == rec.announcement_id)
+                ).scalars().first()
+                if existing is not None and (existing.updated_at_ms or 0) >= rec.updated_at_ms:
+                    continue
+                if existing is None:
+                    db.add(UserNotificationDelete(user_id=user.id,
+                                                  announcement_id=rec.announcement_id,
+                                                  updated_at_ms=rec.updated_at_ms))
+                else:
+                    existing.updated_at_ms = rec.updated_at_ms
             db.commit()
         except Exception:
             db.rollback()

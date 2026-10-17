@@ -49,14 +49,12 @@ struct CollectionPage {
     this.syncFromCloud();
   }
 
-  /** 已登录时与云端同步：云端有数据则拉取覆盖本地；云端为空则把本地上传（首次同步）。 */
+  /** 已登录时与云端做收藏数据集 LWW 同步（拉取合并 + 推送较新记录）。 */
   private async syncFromCloud(): Promise<void> {
     const result = await CloudSyncService.pullFavorites(getContext(this));
     if (result === 'applied') {
       await this.refreshAll();
       this.toast('已从云端同步收藏');
-    } else if (result === 'cloudEmpty') {
-      CloudSyncService.pushFavorites(getContext(this));
     }
   }
 

@@ -4,6 +4,7 @@ import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { fileIo } from '@kit.CoreFileKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { AuthService, AuthResult, SavedUser, UserProfile, EmailSendResult } from '../services/AuthService';
+import { CloudSyncService } from '../services/CloudSyncService';
 import { OssAssetService } from '../services/OssAssetService';
 import {
   COLOR_DANGER,
@@ -171,6 +172,10 @@ struct LoginPage {
         this.messageOk = true;
         this.profileLoaded = false;
         this.loadProfile();
+        // 登录成功后立即全量同步云端用户数据（收藏/图谱/通知状态）
+        CloudSyncService.syncAll(getContext(this), true).catch((): void => {
+        });
+        CloudSyncService.ensureNetworkWatch(getContext(this));
       } else {
         this.message = resultText(result);
         this.messageOk = false;
@@ -210,6 +215,9 @@ struct LoginPage {
       this.messageOk = true;
       this.profileLoaded = false;
       this.loadProfile();
+      CloudSyncService.syncAll(getContext(this), true).catch((): void => {
+      });
+      CloudSyncService.ensureNetworkWatch(getContext(this));
     } else {
       this.message = err;
       this.messageOk = false;

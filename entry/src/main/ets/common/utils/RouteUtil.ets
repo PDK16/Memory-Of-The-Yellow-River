@@ -21,6 +21,14 @@ export class RouteUtil {
       });
   }
 
+  public static goRoam(siteName: string): void {
+    const params: Record<string, Object> = { 'siteName': siteName };
+    router.pushUrl({ url: 'pages/RoamPage', params: params })
+      .catch((error: BusinessError) => {
+        hilog.error(0x0000, TAG, 'goRoam failed: %{public}s', JSON.stringify(error));
+      });
+  }
+
   public static parseSiteId(params: Object | undefined): number {
     if (params === undefined || params === null) {
       return -1;

@@ -4,6 +4,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DbHelper } from '../repository/DbHelper';
 import { SiteRepository, SiteFilters } from '../repository/SiteRepository';
 import { ThemeRepository } from '../repository/ThemeRepository';
+import { CloudSyncService } from '../services/CloudSyncService';
 import { Site } from '../model/Site';
 import { ThemeNode, ThemeEdge } from '../model/Theme';
 import { KnowledgeGraphCanvas } from '../components/KnowledgeGraphCanvas';
@@ -92,6 +93,8 @@ struct GraphPage {
   }
 
   async refreshAll(): Promise<void> {
+    // 已登录时与云端做图谱 LWW 同步（拉取合并 + 推送较新记录）
+    await CloudSyncService.syncThemes(getContext(this));
     await this.refreshSites();
     await this.refreshGraph();
     this.loading = false;
@@ -144,6 +147,7 @@ struct GraphPage {
       this.newThemeName = '';
       this.selectedThemeId = theme.id;
       await this.refreshGraph();
+      CloudSyncService.pushThemes(getContext(this));
       this.showToast('创建成功');
     } catch (error) {
       const err = error as BusinessError;
@@ -177,6 +181,7 @@ struct GraphPage {
       await repo.renameTheme(this.renamingThemeId, newName);
       this.renamingThemeId = 0;
       await this.refreshGraph();
+      CloudSyncService.pushThemes(getContext(this));
       this.showToast('重命名成功');
     } catch (error) {
       const err = error as BusinessError;
@@ -194,6 +199,7 @@ struct GraphPage {
         this.selectedThemeId = 0;
       }
       await this.refreshGraph();
+      CloudSyncService.pushThemes(getContext(this));
     } catch (error) {
       const err = error as BusinessError;
       hilog.error(0x0000, TAG, 'deleteTheme failed: %{public}s', JSON.stringify(err));
@@ -219,6 +225,7 @@ struct GraphPage {
         await repo.bindSiteToTheme(this.selectedThemeId, siteId);
       }
       await this.refreshGraph();
+      CloudSyncService.pushThemes(getContext(this));
     } catch (error) {
       const err = error as BusinessError;
       hilog.error(0x0000, TAG, 'toggleSite failed: %{public}s', JSON.stringify(err));

@@ -1,5 +1,4 @@
 import { router } from '@kit.ArkUI';
-import { preferences } from '@kit.ArkData';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
@@ -7,14 +6,13 @@ import {
   AnnouncementInfo,
   DEFAULT_ANNOUNCEMENTS
 } from '../services/CloudBizService';
+import { CloudSyncService } from '../services/CloudSyncService';
 import {
   COLOR_TEXT_SECONDARY,
   COLOR_TEXT_TERTIARY
 } from '../common/constants/Constants';
 
 const TAG = 'NotificationCenterPage';
-const PREF_STORE = 'notification_center';
-const KEY_DELETED = 'deleted_ids';
 const COLOR_DANGER = '#DC2626';
 
 @Entry
@@ -31,40 +29,22 @@ struct NotificationCenterPage {
 
   private async loadDeletedIds(): Promise<void> {
     try {
-      const pref: preferences.Preferences =
-        await preferences.getPreferences(getContext(this), PREF_STORE);
-      const value: preferences.ValueType = await pref.get(KEY_DELETED, '[]');
-      let raw: string = '[]';
-      if (typeof value === 'string') {
-        raw = value;
+      const records = await CloudSyncService.loadNotificationDeletes(getContext(this));
+      const ids: number[] = [];
+      for (let i = 0; i < records.length; i++) {
+        ids.push(records[i].announcementId);
       }
-      const parsed: number[] = JSON.parse(raw) as number[];
-      const cleaned: number[] = [];
-      for (let i = 0; i < parsed.length; i++) {
-        if (typeof parsed[i] === 'number') {
-          cleaned.push(parsed[i]);
-        }
-      }
-      this.deletedIds = cleaned;
+      this.deletedIds = ids;
     } catch (error) {
       const err = error as BusinessError;
       hilog.warn(0x0000, TAG, 'loadDeletedIds failed: %{public}s', JSON.stringify(err));
-    }
-  }
-
-  private async persistDeletedIds(): Promise<void> {
-    try {
-      const pref: preferences.Preferences =
-        await preferences.getPreferences(getContext(this), PREF_STORE);
-      await pref.put(KEY_DELETED, JSON.stringify(this.deletedIds));
-      await pref.flush();
-    } catch (error) {
-      const err = error as BusinessError;
-      hilog.warn(0x0000, TAG, 'persistDeletedIds failed: %{public}s', JSON.stringify(err));
+      this.deletedIds = [];
     }
   }
 
   private async loadAll(): Promise<void> {
+    // 已登录时先与云端同步删除状态（跨设备一致），再渲染列表
+    await CloudSyncService.syncNotifications(getContext(this));
     await this.loadDeletedIds();
     try {
       const list: AnnouncementInfo[] = await this.cloudSvc.fetchAnnouncements();
@@ -108,18 +88,23 @@ struct NotificationCenterPage {
     }
     this.deletedIds.push(item.id);
     this.notifications = this.filterDeleted(this.notifications);
-    this.persistDeletedIds();
+    // 删除状态持久化到云端（跨设备同步）
+    CloudSyncService.recordNotificationDelete(getContext(this), item.id);
   }
 
   private clearAllNotifications(): void {
+    const targetIds: number[] = [];
     for (let i = 0; i < this.notifications.length; i++) {
       const id: number = this.notifications[i].id;
       if (!this.isDeleted(id)) {
         this.deletedIds.push(id);
+        targetIds.push(id);
       }
     }
     this.notifications = [];
-    this.persistDeletedIds();
+    if (targetIds.length > 0) {
+      CloudSyncService.recordNotificationDeletes(getContext(this), targetIds);
+    }
   }
 
   private confirmClearAll(): void {

@@ -36,14 +36,13 @@
       white-space: pre-line; /* 支持多行显示探测结果 */
       line-height: 1.7;
     }
-    /* 遗址详情悬浮卡片 */
+    /* 遗址详情悬浮卡片：左右边界均锚定距屏幕 12px，保证两侧留白对称 */
     #cityCard {
       position: fixed;
       left: 12px;
+      right: 12px;
       bottom: 46px;
       z-index: 999;
-      width: calc(100% - 24px);
-      max-width: 340px;
       background: rgba(17, 24, 39, 0.92);
       color: #FFFFFF;
       border-radius: 12px;
@@ -75,6 +74,51 @@
       color: #9CA3AF;
       font-size: 18px;
       cursor: pointer;
+    }
+    /* 卡片内容行：遗址照片小卡片 + 简介文字左右排布 */
+    #cardBody {
+      display: flex;
+      gap: 10px;
+      margin-top: 8px;
+      align-items: stretch;
+    }
+    /* 遗址照片小卡片（rawfile 内置首图，src 由 showCard 设置） */
+    #cardImg {
+      width: 92px;
+      height: 92px;
+      min-width: 92px; /* flex 布局中防止被压缩 */
+      border-radius: 8px;
+      object-fit: cover;
+      background: #1F2937;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    #cardImg.img-missing { /* 图片缺失时收起占位 */
+      visibility: hidden;
+    }
+    #cardTextWrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    #cardTextWrap #cardDesc {
+      margin-top: 0;
+    }
+    /* 「查看详情」小按钮：暂停漫游并跳转鸿蒙遗址详情页 */
+    #cardDetailBtn {
+      align-self: flex-end;
+      margin-top: 8px;
+      font-size: 11px;
+      font-weight: bold;
+      color: #FFFFFF;
+      background: #7C3AED;
+      border-radius: 999px;
+      padding: 4px 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    #cardDetailBtn:active {
+      opacity: 0.8;
     }
     /* 年代色块小标签（卡片元信息行） */
     .era-chip {
@@ -165,7 +209,13 @@
     <div id="cardTitle"></div>
     <div id="cardClose" onclick="hideCard()">×</div>
     <div id="cardMeta"></div>
-    <div id="cardDesc"></div>
+    <div id="cardBody">
+      <img id="cardImg" alt="遗址照片" />
+      <div id="cardTextWrap">
+        <div id="cardDesc"></div>
+        <div id="cardDetailBtn" onclick="viewSiteDetail()">查看详情 →</div>
+      </div>
+    </div>
   </div>
 
   <!-- 年代图例（右上角） -->
@@ -213,6 +263,12 @@
       { name: '仓颉陵', era: '汉唐', type: '祠庙陵墓', city: '濮阳', lon: 115.09, lat: 36.06, desc: '位于南乐县梁村乡，传为黄帝史官仓颉的陵墓与庙宇所在，是中国文字始祖崇拜的重要圣地。' }
     ];
 
+    /* 为每处遗址补上与服务端 sites 表自增 id 一致的编号（seed 顺序 1..35），
+       供照片路径（rawfile site_images/{id}_1.jpg）与「查看详情」跳转详情页使用 */
+    SITES.forEach(function (s, i) {
+      s.id = i + 1;
+    });
+
     /* 年代调色板：与 App 端 Constants.ets 的 eraColor 完全一致 */
     const ERA_COLORS = {
       '仰韶': '#E53E3E',
@@ -238,12 +294,20 @@
     })();
 
     /* ==================== 3. 详情卡片显示/隐藏（3D/2D 引擎共用） ==================== */
+    let currentSite = null; // 当前卡片展示的遗址（供「查看详情」按钮使用）
+
     function showCard(site) {
+      currentSite = site;
       document.getElementById('cardTitle').innerText = '📍 ' + site.name;
       /* 元信息行：年代色块 + 类型 + 所在城市 */
       document.getElementById('cardMeta').innerHTML =
         '<span class="era-chip" style="background:' + eraColor(site.era) + '">' + site.era + '</span>' +
         site.type + ' · ' + site.city;
+      /* 遗址照片小卡片：rawfile 内置首图 {siteId}_1.jpg，加载失败时收起占位 */
+      const img = document.getElementById('cardImg');
+      img.onerror = function () { img.classList.add('img-missing'); };
+      img.classList.remove('img-missing');
+      img.src = '../site_images/' + site.id + '_1.jpg';
       document.getElementById('cardDesc').innerText = site.desc;
       document.getElementById('cityCard').style.display = 'block';
     }
@@ -326,6 +390,37 @@
       roamList = [];
       hideCard();
     };
+
+    /* ArkTS → H5：暂停自动漫游——只清除推进定时器，保留漫游序列与当前站序号，
+       供「查看详情」跳详情页时冻结漫游进度（返回后由 resumeAutoRoam 继续） */
+    window.pauseAutoRoam = function () {
+      if (roamFlyTimer !== null) { clearTimeout(roamFlyTimer); roamFlyTimer = null; }
+      if (roamStepTimer !== null) { clearTimeout(roamStepTimer); roamStepTimer = null; }
+    };
+
+    /* ArkTS → H5：恢复自动漫游——从暂停前的当前站继续（重新飞入 + 弹卡片），驻留后进入下一站；
+       未在漫游（roamList 为空）时返回 false，不做任何动作 */
+    window.resumeAutoRoam = function () {
+      if (roamList.length === 0) { return false; }
+      window.pauseAutoRoam();
+      const site = roamList[roamIdx];
+      window.mapFlyIn(site.lon, site.lat, 2);
+      window.showSiteCard(site.name);
+      roamStepTimer = setTimeout(function () {
+        roamIdx = (roamIdx + 1) % roamList.length;
+        roamGo(false);
+      }, 6000);
+      return true;
+    };
+
+    /* 「查看详情」按钮（H5 → 鸿蒙）：经 roamBridge 回传遗址名，
+       由 ArkTS 侧暂停漫游并跳转对应的遗址详情页 */
+    function viewSiteDetail() {
+      if (currentSite !== null && window.roamBridge &&
+        typeof window.roamBridge.onViewDetail === 'function') {
+        window.roamBridge.onViewDetail(currentSite.name);
+      }
+    }
 
     /* ==================== 2. 3D 引擎初始化（CesiumJS，支持 WebGL 的真机走此路线） ====================
        两个引擎对外接口完全一致：window.flyToCity + 点击立标弹卡片 + roamBridge 回传。 */
@@ -425,6 +520,11 @@
           duration: Number(duration) || 2.5
         });
       };
+
+      /* 引擎就绪：通知 ArkTS 侧（详情页跳转后据此触发自动定位飞行） */
+      if (window.roamBridge && typeof window.roamBridge.onMapReady === 'function') {
+        window.roamBridge.onMapReady();
+      }
     }
 
     /* ==================== 2B. 2D 引擎初始化（Leaflet，无 WebGL 环境走此路线） ====================
@@ -504,6 +604,11 @@
           duration: Number(duration) || 2.5
         });
       };
+
+      /* 引擎就绪：通知 ArkTS 侧（详情页跳转后据此触发自动定位飞行） */
+      if (window.roamBridge && typeof window.roamBridge.onMapReady === 'function') {
+        window.roamBridge.onMapReady();
+      }
     }
 
     /* ==================== 5. 启动引导：WebGL 探测 → 3D/2D 引擎自动降级 ====================

@@ -1,6 +1,8 @@
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { SERVER_BASE } from '../common/constants/Constants';
+import { SyncFavoriteRecord, SyncLooseTagRecord, SyncThemeRecord,
+  SyncNotificationDeleteRecord } from '../model/SyncRecords';
 
 const TAG = 'CloudBizService';
 
@@ -43,25 +45,14 @@ export interface AiChatResult {
   reason: string;
 }
 
-export interface SyncFavoriteItem {
-  siteId: number;
-  createdAt: string;
-}
-
-export interface SyncBindingItem {
-  tagName: string;
-  siteId: number;
-}
-
-export interface SyncSnapshot {
-  favorites: SyncFavoriteItem[];
-  tagNames: string[];
-  bindings: SyncBindingItem[];
-}
-
 export interface PurchaseResult {
   outcome: string; // 'ok' | 'needLogin' | 'networkError'
   membership: MembershipInfo | null;
+}
+
+export interface FavoriteRecordsPayload {
+  favorites: SyncFavoriteRecord[];
+  looseTags: SyncLooseTagRecord[];
 }
 
 /**
@@ -130,18 +121,43 @@ interface AiChatReplyRaw {
 
 interface SyncFavoriteRaw {
   site_id?: number;
-  created_at?: string;
-}
-
-interface SyncBindingRaw {
-  tag?: string;
-  site_id?: number;
-}
-
-interface SyncSnapshotRaw {
-  favorites?: SyncFavoriteRaw[];
+  created_at_ms?: number;
+  updated_at_ms?: number;
+  deleted?: boolean;
   tags?: string[];
-  bindings?: SyncBindingRaw[];
+}
+
+interface SyncLooseTagRaw {
+  name?: string;
+  updated_at_ms?: number;
+  deleted?: boolean;
+}
+
+interface SyncFavoritesRaw {
+  favorites?: SyncFavoriteRaw[];
+  loose_tags?: SyncLooseTagRaw[];
+}
+
+interface SyncThemeRaw {
+  client_id?: string;
+  name?: string;
+  description?: string;
+  sites?: number[];
+  updated_at_ms?: number;
+  deleted?: boolean;
+}
+
+interface SyncThemesRaw {
+  themes?: SyncThemeRaw[];
+}
+
+interface SyncNotificationDeleteRaw {
+  announcement_id?: number;
+  updated_at_ms?: number;
+}
+
+interface SyncNotificationDeletesRaw {
+  deleted?: SyncNotificationDeleteRaw[];
 }
 
 interface ChatHistoryMessageRaw {
@@ -159,7 +175,7 @@ interface ChatHistoryRaw {
  */
 export class CloudBizService {
   private async request(path: string, method: http.RequestMethod, token: string,
-    body: string): Promise<http.HttpResponse | undefined> {
+    body: string, timeoutMs: number = 5000): Promise<http.HttpResponse | undefined> {
     const client: http.HttpRequest = http.createHttp();
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -171,7 +187,7 @@ export class CloudBizService {
         header: headers,
         expectDataType: http.HttpDataType.STRING,
         connectTimeout: 5000,
-        readTimeout: 5000
+        readTimeout: timeoutMs
       };
       if (body !== '') {
         options.extraData = body;
@@ -312,7 +328,7 @@ export class CloudBizService {
   async fetchCloudRecommend(likedSiteIds: number[], topN: number): Promise<CloudRecommendInfo[]> {
     const body: string = JSON.stringify({ liked_site_ids: likedSiteIds, top_n: topN });
     const resp: http.HttpResponse | undefined = await this.request('/recommend',
-      http.RequestMethod.POST, '', body);
+      http.RequestMethod.POST, '', body, 30000);
     if (resp === undefined || resp.responseCode !== 200) {
       hilog.info(0x0000, TAG, 'cloud recommend unavailable, http=%{public}d',
         resp === undefined ? -1 : resp.responseCode);
@@ -378,10 +394,10 @@ export class CloudBizService {
   }
 
   /**
-   * 云端同步：拉取当前账号的收藏/标签快照。
-   * 未登录 token 为空、网络失败或未登录时返回 undefined。
+   * 云端同步（LWW）：拉取当前账号的收藏记录（含内嵌标签、删除墓碑）与独立标签记录。
+   * 未登录、网络失败或响应异常时返回 undefined。
    */
-  async fetchSyncSnapshot(token: string): Promise<SyncSnapshot | undefined> {
+  async fetchFavoriteRecords(token: string): Promise<FavoriteRecordsPayload | undefined> {
     if (token === '') {
       return undefined;
     }
@@ -391,68 +407,205 @@ export class CloudBizService {
       return undefined;
     }
     try {
-      const raw: SyncSnapshotRaw = JSON.parse(resp.result as string) as SyncSnapshotRaw;
-      const favorites: SyncFavoriteItem[] = [];
+      const raw: SyncFavoritesRaw = JSON.parse(resp.result as string) as SyncFavoritesRaw;
+      const favorites: SyncFavoriteRecord[] = [];
       const rawFavs: SyncFavoriteRaw[] = raw.favorites === undefined ? [] : raw.favorites;
       for (let i = 0; i < rawFavs.length; i++) {
-        const rawSiteId: number | undefined = rawFavs[i].site_id;
-        const rawCreatedAt: string | undefined = rawFavs[i].created_at;
-        if (typeof rawSiteId === 'number') {
-          favorites.push({
-            siteId: rawSiteId,
-            createdAt: typeof rawCreatedAt === 'string' ? rawCreatedAt : ''
-          });
+        const item: SyncFavoriteRaw = rawFavs[i];
+        if (typeof item.site_id !== 'number' || typeof item.updated_at_ms !== 'number') {
+          continue;
         }
-      }
-      const tagNames: string[] = [];
-      const rawTags: string[] = raw.tags === undefined ? [] : raw.tags;
-      for (let i = 0; i < rawTags.length; i++) {
-        const rawName: string = rawTags[i];
-        if (typeof rawName === 'string' && rawName !== '') {
-          tagNames.push(rawName);
+        const tags: string[] = [];
+        const rawTags: string[] = item.tags === undefined ? [] : item.tags;
+        for (let j = 0; j < rawTags.length; j++) {
+          if (typeof rawTags[j] === 'string' && rawTags[j] !== '') {
+            tags.push(rawTags[j]);
+          }
         }
+        const record: SyncFavoriteRecord = {
+          siteId: item.site_id,
+          createdAtMs: typeof item.created_at_ms === 'number' ? item.created_at_ms : 0,
+          updatedAtMs: item.updated_at_ms,
+          deleted: item.deleted === true,
+          tags: tags
+        };
+        favorites.push(record);
       }
-      const bindings: SyncBindingItem[] = [];
-      const rawBindings: SyncBindingRaw[] = raw.bindings === undefined ? [] : raw.bindings;
-      for (let i = 0; i < rawBindings.length; i++) {
-        const rawTag: string | undefined = rawBindings[i].tag;
-        const rawSiteId: number | undefined = rawBindings[i].site_id;
-        if (typeof rawTag === 'string' && typeof rawSiteId === 'number') {
-          bindings.push({ tagName: rawTag, siteId: rawSiteId });
+      const looseTags: SyncLooseTagRecord[] = [];
+      const rawLoose: SyncLooseTagRaw[] = raw.loose_tags === undefined ? [] : raw.loose_tags;
+      for (let i = 0; i < rawLoose.length; i++) {
+        const item: SyncLooseTagRaw = rawLoose[i];
+        if (typeof item.name !== 'string' || typeof item.updated_at_ms !== 'number') {
+          continue;
         }
+        const record: SyncLooseTagRecord = {
+          name: item.name,
+          updatedAtMs: item.updated_at_ms,
+          deleted: item.deleted === true
+        };
+        looseTags.push(record);
       }
-      const snapshot: SyncSnapshot = { favorites: favorites, tagNames: tagNames, bindings: bindings };
-      return snapshot;
+      const payload: FavoriteRecordsPayload = { favorites: favorites, looseTags: looseTags };
+      return payload;
     } catch (error) {
-      hilog.warn(0x0000, TAG, 'sync snapshot parse failed: %{public}s', JSON.stringify(error));
+      hilog.warn(0x0000, TAG, 'favorite records parse failed: %{public}s', JSON.stringify(error));
       return undefined;
     }
   }
 
-  /** 云端同步：上传收藏/标签快照（整体覆盖）。 */
-  async uploadSyncSnapshot(token: string, snapshot: SyncSnapshot): Promise<boolean> {
+  /** 云端同步（LWW）：上传收藏与独立标签记录（服务端按 updated_at 合并）。 */
+  async uploadFavoriteRecords(token: string, favorites: SyncFavoriteRecord[],
+    looseTags: SyncLooseTagRecord[]): Promise<boolean> {
     if (token === '') {
       return false;
     }
     const favRaw: SyncFavoriteRaw[] = [];
-    for (let i = 0; i < snapshot.favorites.length; i++) {
-      const item: SyncFavoriteRaw = { site_id: snapshot.favorites[i].siteId };
+    for (let i = 0; i < favorites.length; i++) {
+      const r: SyncFavoriteRecord = favorites[i];
+      const item: SyncFavoriteRaw = {
+        site_id: r.siteId,
+        created_at_ms: r.createdAtMs,
+        updated_at_ms: r.updatedAtMs,
+        deleted: r.deleted,
+        tags: r.tags
+      };
       favRaw.push(item);
     }
-    const bindRaw: SyncBindingRaw[] = [];
-    for (let i = 0; i < snapshot.bindings.length; i++) {
-      const item: SyncBindingRaw = {
-        tag: snapshot.bindings[i].tagName,
-        site_id: snapshot.bindings[i].siteId
+    const looseRaw: SyncLooseTagRaw[] = [];
+    for (let i = 0; i < looseTags.length; i++) {
+      const r: SyncLooseTagRecord = looseTags[i];
+      const item: SyncLooseTagRaw = {
+        name: r.name,
+        updated_at_ms: r.updatedAtMs,
+        deleted: r.deleted
       };
-      bindRaw.push(item);
+      looseRaw.push(item);
     }
     const body: string = JSON.stringify({
       favorites: favRaw,
-      tags: snapshot.tagNames,
-      bindings: bindRaw
+      loose_tags: looseRaw
     });
     const resp: http.HttpResponse | undefined = await this.request('/sync/favorites',
+      http.RequestMethod.PUT, token, body);
+    return resp !== undefined && resp.responseCode === 200;
+  }
+
+  /** 云端同步（LWW）：拉取图谱主题记录（含删除墓碑）。失败返回 undefined。 */
+  async fetchThemeRecords(token: string): Promise<SyncThemeRecord[] | undefined> {
+    if (token === '') {
+      return undefined;
+    }
+    const resp: http.HttpResponse | undefined = await this.request('/sync/themes',
+      http.RequestMethod.GET, token, '');
+    if (resp === undefined || resp.responseCode !== 200) {
+      return undefined;
+    }
+    try {
+      const raw: SyncThemesRaw = JSON.parse(resp.result as string) as SyncThemesRaw;
+      const rawThemes: SyncThemeRaw[] = raw.themes === undefined ? [] : raw.themes;
+      const records: SyncThemeRecord[] = [];
+      for (let i = 0; i < rawThemes.length; i++) {
+        const item: SyncThemeRaw = rawThemes[i];
+        if (typeof item.client_id !== 'string' || item.client_id === '' ||
+          typeof item.name !== 'string' || typeof item.updated_at_ms !== 'number') {
+          continue;
+        }
+        const sites: number[] = [];
+        const rawSites: number[] = item.sites === undefined ? [] : item.sites;
+        for (let j = 0; j < rawSites.length; j++) {
+          if (typeof rawSites[j] === 'number') {
+            sites.push(rawSites[j]);
+          }
+        }
+        const record: SyncThemeRecord = {
+          clientId: item.client_id,
+          name: item.name,
+          desc: typeof item.description === 'string' ? item.description : '',
+          sites: sites,
+          updatedAtMs: item.updated_at_ms,
+          deleted: item.deleted === true
+        };
+        records.push(record);
+      }
+      return records;
+    } catch (error) {
+      hilog.warn(0x0000, TAG, 'theme records parse failed: %{public}s', JSON.stringify(error));
+      return undefined;
+    }
+  }
+
+  /** 云端同步（LWW）：上传图谱主题记录（服务端按 updated_at 合并）。 */
+  async uploadThemeRecords(token: string, themes: SyncThemeRecord[]): Promise<boolean> {
+    if (token === '') {
+      return false;
+    }
+    const rawList: SyncThemeRaw[] = [];
+    for (let i = 0; i < themes.length; i++) {
+      const r: SyncThemeRecord = themes[i];
+      const item: SyncThemeRaw = {
+        client_id: r.clientId,
+        name: r.name,
+        description: r.desc,
+        sites: r.sites,
+        updated_at_ms: r.updatedAtMs,
+        deleted: r.deleted
+      };
+      rawList.push(item);
+    }
+    const body: string = JSON.stringify({ themes: rawList });
+    const resp: http.HttpResponse | undefined = await this.request('/sync/themes',
+      http.RequestMethod.PUT, token, body);
+    return resp !== undefined && resp.responseCode === 200;
+  }
+
+  /** 云端同步：拉取已删除通知记录。失败返回 undefined。 */
+  async fetchNotificationDeletes(token: string):
+    Promise<SyncNotificationDeleteRecord[] | undefined> {
+    if (token === '') {
+      return undefined;
+    }
+    const resp: http.HttpResponse | undefined = await this.request('/sync/notifications',
+      http.RequestMethod.GET, token, '');
+    if (resp === undefined || resp.responseCode !== 200) {
+      return undefined;
+    }
+    try {
+      const raw: SyncNotificationDeletesRaw =
+        JSON.parse(resp.result as string) as SyncNotificationDeletesRaw;
+      const rawList: SyncNotificationDeleteRaw[] =
+        raw.deleted === undefined ? [] : raw.deleted;
+      const records: SyncNotificationDeleteRecord[] = [];
+      for (let i = 0; i < rawList.length; i++) {
+        const item: SyncNotificationDeleteRaw = rawList[i];
+        if (typeof item.announcement_id !== 'number' ||
+          typeof item.updated_at_ms !== 'number') {
+          continue;
+        }
+        records.push({ announcementId: item.announcement_id, updatedAtMs: item.updated_at_ms });
+      }
+      return records;
+    } catch (error) {
+      hilog.warn(0x0000, TAG, 'notification deletes parse failed: %{public}s',
+        JSON.stringify(error));
+      return undefined;
+    }
+  }
+
+  /** 云端同步：上传已删除通知记录（服务端按 updated_at 合并）。 */
+  async uploadNotificationDeletes(token: string,
+    records: SyncNotificationDeleteRecord[]): Promise<boolean> {
+    if (token === '') {
+      return false;
+    }
+    const rawList: SyncNotificationDeleteRaw[] = [];
+    for (let i = 0; i < records.length; i++) {
+      rawList.push({
+        announcement_id: records[i].announcementId,
+        updated_at_ms: records[i].updatedAtMs
+      });
+    }
+    const body: string = JSON.stringify({ deleted: rawList });
+    const resp: http.HttpResponse | undefined = await this.request('/sync/notifications',
       http.RequestMethod.PUT, token, body);
     return resp !== undefined && resp.responseCode === 200;
   }

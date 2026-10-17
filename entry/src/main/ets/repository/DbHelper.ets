@@ -46,6 +46,7 @@ const DDL: string[] = [
     user_id TEXT NOT NULL DEFAULT 'local',
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
+    deleted INTEGER NOT NULL DEFAULT 0,
     UNIQUE(site_id, user_id)
   )`,
   `CREATE TABLE IF NOT EXISTS notes (
@@ -58,7 +59,9 @@ const DDL: string[] = [
   `CREATE TABLE IF NOT EXISTS tags (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
-    is_preset INTEGER DEFAULT 0
+    is_preset INTEGER DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    deleted INTEGER NOT NULL DEFAULT 0
   )`,
   `CREATE TABLE IF NOT EXISTS site_tags (
     favorite_id INTEGER NOT NULL,
@@ -69,7 +72,10 @@ const DDL: string[] = [
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     "desc" TEXT,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    client_id TEXT,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    deleted INTEGER NOT NULL DEFAULT 0
   )`,
   `CREATE TABLE IF NOT EXISTS theme_sites (
     theme_id INTEGER NOT NULL,
@@ -144,9 +150,55 @@ export class DbHelper {
     };
     const store: relationalStore.RdbStore = await relationalStore.getRdbStore(context, config);
     await DbHelper.createTables(store);
+    await DbHelper.migrateSchema(store);
     await DbHelper.insertPresetTags(store);
     await DbHelper.seedSites(context, store);
     return store;
+  }
+
+  /** 老库 additive 升级：补齐软删除/时间戳/client_id 列，并回填存量主题的 client_id。 */
+  private static async migrateSchema(store: relationalStore.RdbStore): Promise<void> {
+    const columns: string[][] = [
+      ['favorites', 'deleted', 'INTEGER NOT NULL DEFAULT 0'],
+      ['tags', 'updated_at', 'INTEGER NOT NULL DEFAULT 0'],
+      ['tags', 'deleted', 'INTEGER NOT NULL DEFAULT 0'],
+      ['themes', 'client_id', 'TEXT'],
+      ['themes', 'updated_at', 'INTEGER NOT NULL DEFAULT 0'],
+      ['themes', 'deleted', 'INTEGER NOT NULL DEFAULT 0']
+    ];
+    for (let i = 0; i < columns.length; i++) {
+      await DbHelper.addColumnIfMissing(store, columns[i][0], columns[i][1], columns[i][2]);
+    }
+    try {
+      await store.executeSql(
+        "UPDATE themes SET client_id = 'legacy_' || id WHERE client_id IS NULL OR client_id = ''");
+      await store.executeSql('UPDATE themes SET updated_at = created_at WHERE updated_at = 0');
+    } catch (error) {
+      hilog.warn(0x0000, TAG, 'migrate themes backfill failed: %{public}s', JSON.stringify(error));
+    }
+  }
+
+  private static async addColumnIfMissing(store: relationalStore.RdbStore,
+    table: string, column: string, ddl: string): Promise<void> {
+    try {
+      const rows: relationalStore.ResultSet = await store.querySql(`PRAGMA table_info(${table})`);
+      let exists: boolean = false;
+      try {
+        while (rows.goToNextRow()) {
+          if (rows.getString(rows.getColumnIndex('name')) === column) {
+            exists = true;
+          }
+        }
+      } finally {
+        rows.close();
+      }
+      if (!exists) {
+        await store.executeSql(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+      }
+    } catch (error) {
+      hilog.warn(0x0000, TAG, 'addColumnIfMissing %{public}s.%{public}s failed: %{public}s',
+        table, column, JSON.stringify(error));
+    }
   }
 
   private static async createTables(store: relationalStore.RdbStore): Promise<void> {

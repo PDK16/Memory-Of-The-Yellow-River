@@ -434,7 +434,7 @@ struct SiteDetailPage {
               .backgroundColor(COLOR_PRIMARY)
               .onClick(() => {
                 if (this.site !== undefined) {
-                  RouteUtil.goTwinScene(this.siteId);
+                  RouteUtil.goRoam(this.site.name);
                 }
               })
             Button('导航')

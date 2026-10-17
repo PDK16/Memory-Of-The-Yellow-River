@@ -25,18 +25,18 @@
     ],
     signingConfigs: [
       {
-        "name": "default",
-        "type": "HarmonyOS",
-        "material": {
-          "certpath": "C:\\Users\\s'j'x\\.ohos\\config\\default_Memory-Of-The-Yellow-River_8Tj-sWbOu1Sv8CWP3Dg6UB2wZ8i5rOcodrsOe6bUnis=.cer",
-          "keyAlias": "debugKey",
-          "keyPassword": "0000001ADAB08554F4BCEFB217AA8C5050122ACB9AB58CE47AC12E94D9DBA40879675C6BA7EBF8E5EE1E",
-          "profile": "C:\\Users\\s'j'x\\.ohos\\config\\default_Memory-Of-The-Yellow-River_8Tj-sWbOu1Sv8CWP3Dg6UB2wZ8i5rOcodrsOe6bUnis=.p7b",
-          "signAlg": "SHA256withECDSA",
-          "storeFile": "C:\\Users\\s'j'x\\.ohos\\config\\default_Memory-Of-The-Yellow-River_8Tj-sWbOu1Sv8CWP3Dg6UB2wZ8i5rOcodrsOe6bUnis=.p12",
-          "storePassword": "0000001A9FE9B9F6C6B638D3D76512A49EF215895F1BDF6A184150C13BCFDF2778DC1473D112E2B68332"
-        }
-      }
+        name: 'default',
+        type: 'HarmonyOS',
+        material: {
+          certpath: 'C:\\Users\\12425\\.ohos\\config\\default_MemoryOfTheYellowRiver_WLQbrXMCPsNPTHQqVMh0pPYb3mIIJiFZex7vRtmj7E=.cer',
+          keyAlias: 'debugKey',
+          keyPassword: '0000001b76124f42aeb2f1f32385b420f7c8a906573eb3fc7e2cea587520b9de9a3360068bdde6d0e3f3df',
+          profile: 'C:\\Users\\12425\\.ohos\\config\\default_MemoryOfTheYellowRiver_WLQbrXMCPsNPTHQqVMh0pPYb3mIIJiFZex7vRtmj7E=.p7b',
+          signAlg: 'SHA256withECDSA',
+          storeFile: 'C:\\Users\\12425\\.ohos\\config\\default_MemoryOfTheYellowRiver_WLQbrXMCPsNPTHQqVMh0pPYb3mIIJiFZex7vRtmj7E=.p12',
+          storePassword: '0000001b76124f42aeb2f1f32385b420f7c8a906573eb3fc7e2cea587520b9de9a3360068bdde6d0e3f3df',
+        },
+      },
     ],
   },
   modules: [

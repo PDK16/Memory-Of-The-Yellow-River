@@ -1,7 +1,9 @@
+import { router } from '@kit.ArkUI';
 import { webview } from '@kit.ArkWeb';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BackButton } from '../components/BackButton';
+import { RouteUtil } from '../common/utils/RouteUtil';
 import {
   ERAS,
   eraColor,
@@ -36,18 +38,25 @@ class RoamSite {
  * - onCityPicked：H5 点击遗址标记后回传遗址名
  * - onMapError：H5 地图初始化失败时回传错误信息（便于定位环境问题）
  * - onRoamStep：H5 自动漫游每"放大飞入"一站时回传（遗址名 + 序号 + 总数）
+ * - onMapReady：H5 地图引擎初始化完成时回传
+ * - onViewDetail：H5 详情卡片「查看详情」按钮回传遗址名（暂停漫游 + 跳详情页）
  * 该对象经 Web 组件的 javaScriptProxy 注入到 H5 的 window 上。
  */
 class RoamBridgeProxy {
   private onPicked: (name: string) => void;
   private onError: (msg: string) => void;
   private onStep: (name: string, index: number, total: number) => void;
+  private onReady: () => void;
+  private onDetail: (name: string) => void;
 
   constructor(onPicked: (name: string) => void, onError: (msg: string) => void,
-    onStep: (name: string, index: number, total: number) => void) {
+    onStep: (name: string, index: number, total: number) => void, onReady: () => void,
+    onDetail: (name: string) => void) {
     this.onPicked = onPicked;
     this.onError = onError;
     this.onStep = onStep;
+    this.onReady = onReady;
+    this.onDetail = onDetail;
   }
 
   public onCityPicked(name: string): void {
@@ -60,6 +69,14 @@ class RoamBridgeProxy {
 
   public onRoamStep(name: string, index: number, total: number): void {
     this.onStep(name, index, total);
+  }
+
+  public onMapReady(): void {
+    this.onReady();
+  }
+
+  public onViewDetail(name: string): void {
+    this.onDetail(name);
   }
 }
 
@@ -119,11 +136,14 @@ const ERA_TABS: string[] = ['全部'].concat(ERAS);
 @Component
 struct RoamPage {
   @State webReady: boolean = false;
+  @State engineReady: boolean = false; // H5 地图引擎（Cesium/Leaflet）初始化完成
   @State pickedSite: string = '';
   @State mapError: string = '';
   @State selectedEra: string = '全部';
   @State isRoaming: boolean = false; // 自动漫游进行中标记
   @State roamLabel: string = ''; // 漫游进度文案（当前遗址 + 序号）
+  private targetSiteName: string = ''; // 详情页跳转携带的目标遗址名（定位后清空）
+  private pausedForDetail: boolean = false; // 因「查看详情」跳详情页而暂停的自动漫游（返回时恢复）
   private webController: webview.WebviewController = new webview.WebviewController();
   private roamProxy: RoamBridgeProxy = new RoamBridgeProxy(
     (name: string): void => {
@@ -134,8 +154,60 @@ struct RoamPage {
     },
     (name: string, index: number, total: number): void => {
       this.roamLabel = `漫游中：${name}（${index}/${total}）`;
+    },
+    (): void => {
+      this.engineReady = true;
+      this.tryFlyToTarget();
+    },
+    (name: string): void => {
+      this.viewSiteDetail(name);
     }
   );
+
+  aboutToAppear(): void {
+    const params: Object | undefined = router.getParams();
+    if (params === undefined || params === null) {
+      return;
+    }
+    const record: Record<string, Object> = params as Record<string, Object>;
+    const raw: Object | undefined = record['siteName'];
+    if (typeof raw === 'string' && raw !== '') {
+      this.targetSiteName = raw;
+    }
+  }
+
+  /**
+   * 详情页跳转场景：地图引擎就绪后自动定位到目标遗址——
+   * 调用 H5 的 mapFlyIn 飞入遗址上空最大视角（3D 引擎 1500m 低空 / 2D 引擎最大瓦片级别），
+   * 并经 showSiteCard 弹出该遗址的详情卡片。
+   */
+  private tryFlyToTarget(): void {
+    if (this.targetSiteName === '' || !this.webReady || !this.engineReady) {
+      return;
+    }
+    let target: RoamSite | undefined = undefined;
+    for (let i = 0; i < ROAM_SITE_LIST.length; i++) {
+      if (ROAM_SITE_LIST[i].siteName === this.targetSiteName) {
+        target = ROAM_SITE_LIST[i];
+        break;
+      }
+    }
+    const name: string = this.targetSiteName;
+    this.targetSiteName = '';
+    if (target === undefined) {
+      hilog.warn(0x0000, TAG, 'target site not in roam list: %{public}s', name);
+      return;
+    }
+    this.webController.runJavaScript(`mapFlyIn(${target.lon}, ${target.lat}, 3)`)
+      .catch((error: BusinessError) => {
+        hilog.error(0x0000, TAG, 'mapFlyIn failed: %{public}s', JSON.stringify(error));
+      });
+    this.webController.runJavaScript(`showSiteCard('${name}')`)
+      .catch((error: BusinessError) => {
+        hilog.error(0x0000, TAG, 'showSiteCard failed: %{public}s', JSON.stringify(error));
+      });
+    this.pickedSite = name;
+  }
 
   /**
    * 鸿蒙 → H5：调用网页全局 flyToCity(lon, lat, height, duration)
@@ -202,6 +274,47 @@ struct RoamPage {
     }
   }
 
+  /**
+   * H5 详情卡片「查看详情」按钮回调：暂停自动漫游（H5 冻结当前漫游进度），
+   * 跳转对应遗址详情页；返回本页时在 onPageShow 中恢复漫游。
+   * siteId 与服务端 sites 表自增 id 一致（seed 顺序 1..35，同 ROAM_SITE_LIST 顺序）。
+   */
+  private viewSiteDetail(name: string): void {
+    let siteId: number = -1;
+    for (let i = 0; i < ROAM_SITE_LIST.length; i++) {
+      if (ROAM_SITE_LIST[i].siteName === name) {
+        siteId = i + 1;
+        break;
+      }
+    }
+    if (siteId < 0) {
+      hilog.warn(0x0000, TAG, 'view detail: site not in roam list: %{public}s', name);
+      return;
+    }
+    this.pausedForDetail = true;
+    if (this.webReady) {
+      this.webController.runJavaScript('pauseAutoRoam()')
+        .catch((error: BusinessError) => {
+          hilog.error(0x0000, TAG, 'pauseAutoRoam failed: %{public}s', JSON.stringify(error));
+        });
+    }
+    RouteUtil.goSiteDetail(siteId);
+  }
+
+  /** 从遗址详情页返回：恢复因「查看详情」而暂停的自动漫游（H5 从当前站继续） */
+  onPageShow(): void {
+    if (!this.pausedForDetail) {
+      return;
+    }
+    this.pausedForDetail = false;
+    if (this.webReady) {
+      this.webController.runJavaScript('resumeAutoRoam()')
+        .catch((error: BusinessError) => {
+          hilog.error(0x0000, TAG, 'resumeAutoRoam failed: %{public}s', JSON.stringify(error));
+        });
+    }
+  }
+
   build() {
     Column() {
       // ===== 顶栏 =====
@@ -231,11 +344,12 @@ struct RoamPage {
           .javaScriptProxy({ // 将 roamProxy 注入 H5 的 window.roamBridge（H5 → 鸿蒙通道）
             object: this.roamProxy,
             name: 'roamBridge',
-            methodList: ['onCityPicked', 'onMapError', 'onRoamStep'],
+            methodList: ['onCityPicked', 'onMapError', 'onRoamStep', 'onMapReady', 'onViewDetail'],
             controller: this.webController
           })
           .onPageEnd(() => {
             this.webReady = true;
+            this.tryFlyToTarget();
           })
 
         // 悬浮按钮：一键开始/停止自动漫游（沿遗址序列自动飞行 + 逐站弹详情卡片）

@@ -6,6 +6,7 @@ import { DbHelper } from '../repository/DbHelper';
 import { SearchService } from '../services/SearchService';
 import { RecommendService } from '../services/RecommendService';
 import { AuthService, SavedUser, UserProfile } from '../services/AuthService';
+import { CloudSyncService } from '../services/CloudSyncService';
 import { CloudBizService, AnnouncementInfo, CloudRecommendInfo, DEFAULT_ANNOUNCEMENTS } from '../services/CloudBizService';
 import { SiteRepository } from '../repository/SiteRepository';
 import { Site } from '../model/Site';
@@ -63,6 +64,10 @@ struct Index {
 
   onPageShow(): void {
     this.refreshUser();
+    // 回到主页时触发云端全量同步（内部 60s 节流；未登录静默跳过）
+    CloudSyncService.syncAll(getContext(this)).catch((): void => {
+    });
+    CloudSyncService.ensureNetworkWatch(getContext(this));
   }
 
   async refreshUser(): Promise<void> {
@@ -375,20 +380,6 @@ struct Index {
           .margin({ top: 14 })
         }
 
-        // ===== 3D 数字孪生入口 =====
-        Button('进入 3D 数字孪生空间')
-          .width('100%')
-          .height(50)
-          .fontSize(15)
-          .fontWeight(FontWeight.Medium)
-          .fontColor('#FFFFFF')
-          .backgroundColor(INK_COLOR)
-          .borderRadius(999)
-          .margin({ top: 28 })
-          .onClick(() => {
-            goTo('pages/TwinScenePage');
-          })
-
         // ===== 遗址 3D 漫游入口（Web 组件 + CesiumJS/Leaflet 双引擎地图） =====
         Button('开启遗址 3D 漫游')
           .width('100%')
@@ -407,7 +398,6 @@ struct Index {
         Row() {
           this.quickItem('🔍', '检索', 'pages/SearchPage')
           this.quickItem('⭐', '收藏', 'pages/CollectionPage')
-          this.quickItem('🔄', '同步', 'pages/SyncPanelPage')
           this.quickItem('🕸️', '图谱', 'pages/GraphPage')
           this.quickItem('👑', '会员', 'pages/VipPage')
         }

@@ -4,7 +4,6 @@
     "pages/SearchPage",
     "pages/SiteDetailPage",
     "pages/CollectionPage",
-    "pages/SyncPanelPage",
     "pages/BackupPage",
     "pages/GraphPage",
     "pages/DataSourcesPage",

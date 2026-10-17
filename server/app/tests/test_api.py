@@ -39,6 +39,12 @@ def make_settings(**overrides) -> Settings:
         oss_key_secret='',
         oss_endpoint='',
         oss_bucket='',
+        code_dev_mode=True,
+        smtp_host='',
+        smtp_port=465,
+        smtp_user='',
+        smtp_pass='',
+        smtp_use_ssl=True,
     )
     values.update(overrides)
     return Settings(**values)
@@ -172,3 +178,102 @@ def test_recommend_parses_llm_output():
     ids = [i['site_id'] for i in items]
     assert 3 in ids and 1 not in ids and 999 not in ids
     assert all(i['name'] for i in items)
+
+
+def auth_headers(c):
+    token = register_and_login(c)
+    return {'Authorization': f'Bearer {token}'}
+
+
+def test_sync_favorites_lww(client):
+    headers = auth_headers(client)
+    t1, t2, t3 = 1760000000000, 1760000001000, 1760000002000
+    body = {
+        'favorites': [
+            {'site_id': 1, 'created_at_ms': t1, 'updated_at_ms': t1,
+             'deleted': False, 'tags': ['已去过']},
+            {'site_id': 2, 'created_at_ms': t2, 'updated_at_ms': t2,
+             'deleted': False, 'tags': []},
+        ],
+        'loose_tags': [{'name': '待实地探访', 'updated_at_ms': t2,
+                        'deleted': False}],
+    }
+    assert client.put('/sync/favorites', json=body, headers=headers).status_code == 200
+    data = client.get('/sync/favorites', headers=headers).json()
+    assert len(data['favorites']) == 2
+    fav1 = next(f for f in data['favorites'] if f['site_id'] == 1)
+    assert fav1['tags'] == ['已去过'] and fav1['updated_at_ms'] == t1
+    assert fav1['deleted'] is False
+    assert data['loose_tags'][0]['name'] == '待实地探访'
+
+    # 过期时间戳的推送被忽略（LWW：旧不覆盖新）
+    stale = {'favorites': [{'site_id': 1, 'updated_at_ms': t1 - 1000,
+                            'deleted': True, 'tags': []}],
+             'loose_tags': []}
+    client.put('/sync/favorites', json=stale, headers=headers)
+    data = client.get('/sync/favorites', headers=headers).json()
+    fav1 = next(f for f in data['favorites'] if f['site_id'] == 1)
+    assert fav1['deleted'] is False
+
+    # 更新的删除墓碑生效
+    tomb = {'favorites': [{'site_id': 1, 'updated_at_ms': t3,
+                           'deleted': True, 'tags': []}],
+            'loose_tags': []}
+    client.put('/sync/favorites', json=tomb, headers=headers)
+    data = client.get('/sync/favorites', headers=headers).json()
+    fav1 = next(f for f in data['favorites'] if f['site_id'] == 1)
+    assert fav1['deleted'] is True and fav1['tags'] == []
+
+
+def test_sync_themes_lww(client):
+    headers = auth_headers(client)
+    t1, t2 = 1760000000000, 1760000001000
+    body = {'themes': [{'client_id': 'theme-abc', 'name': '仰韶之旅',
+                        'description': 'd', 'sites': [2, 1, 2],
+                        'updated_at_ms': t1, 'deleted': False}]}
+    assert client.put('/sync/themes', json=body, headers=headers).status_code == 200
+    data = client.get('/sync/themes', headers=headers).json()
+    assert len(data['themes']) == 1
+    assert data['themes'][0]['sites'] == [1, 2]  # 去重 + 排序
+    assert data['themes'][0]['name'] == '仰韶之旅'
+
+    # 旧时间戳忽略
+    stale = {'themes': [{'client_id': 'theme-abc', 'name': '旧名',
+                         'description': '', 'sites': [],
+                         'updated_at_ms': t1 - 1000, 'deleted': True}]}
+    client.put('/sync/themes', json=stale, headers=headers)
+    data = client.get('/sync/themes', headers=headers).json()
+    assert data['themes'][0]['name'] == '仰韶之旅'
+    assert data['themes'][0]['deleted'] is False
+
+    # 新时间戳覆盖
+    fresh = {'themes': [{'client_id': 'theme-abc', 'name': '新名',
+                         'description': '', 'sites': [3],
+                         'updated_at_ms': t2, 'deleted': False}]}
+    client.put('/sync/themes', json=fresh, headers=headers)
+    data = client.get('/sync/themes', headers=headers).json()
+    assert data['themes'][0]['name'] == '新名'
+    assert data['themes'][0]['sites'] == [3]
+
+
+def test_sync_notification_deletes(client):
+    headers = auth_headers(client)
+    t1, t2 = 1760000000000, 1760000001000
+    body = {'deleted': [{'announcement_id': 1, 'updated_at_ms': t1}]}
+    assert client.put('/sync/notifications', json=body,
+                      headers=headers).status_code == 200
+    data = client.get('/sync/notifications', headers=headers).json()
+    assert data['deleted'] == [{'announcement_id': 1, 'updated_at_ms': t1}]
+
+    # 追加第二条
+    body2 = {'deleted': [{'announcement_id': 2, 'updated_at_ms': t2}]}
+    client.put('/sync/notifications', json=body2, headers=headers)
+    data = client.get('/sync/notifications', headers=headers).json()
+    assert len(data['deleted']) == 2
+
+
+def test_sync_requires_auth(client):
+    assert client.get('/sync/favorites').status_code == 401
+    assert client.put('/sync/favorites', json={}).status_code == 401
+    assert client.get('/sync/themes').status_code == 401
+    assert client.get('/sync/notifications').status_code == 401
