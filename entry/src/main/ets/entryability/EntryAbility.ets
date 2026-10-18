@@ -28,6 +28,15 @@ export default class EntryAbility extends UIAbility {
         hilog.error(DOMAIN, 'testTag', 'Failed to load the content. Cause: %{public}s', JSON.stringify(err));
         return;
       }
+      windowStage.getMainWindow().then((win: window.Window) => {
+        // 注册全局生效的毛笔标题字体（须在 loadContent 回调内注册，避免与首页首次渲染竞态）
+        win.getUIContext().getFont().registerFont({
+          familyName: 'HhjyBrushKai',
+          familySrc: $rawfile('fonts/title_kai.ttf')
+        });
+      }).catch((error: BusinessError) => {
+        hilog.error(DOMAIN, 'testTag', 'registerFont failed: %{public}s', JSON.stringify(error));
+      });
       hilog.info(DOMAIN, 'testTag', 'Succeeded in loading the content.');
     });
 
