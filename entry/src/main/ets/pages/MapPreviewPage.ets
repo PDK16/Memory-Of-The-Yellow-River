@@ -73,21 +73,21 @@ struct MapPreviewPage {
       message: '请选择用于导航的地图应用',
       sheets: [
         {
-          icon: $r('app.media.icon_amap'),
+          icon: $r('app.media.icon_map_amap'),
           title: '高德地图',
           action: (): void => {
             this.openMap('amap', '高德地图');
           }
         },
         {
-          icon: $r('app.media.icon_baidumap'),
+          icon: $r('app.media.icon_map_baidu'),
           title: '百度地图',
           action: (): void => {
             this.openMap('baidu', '百度地图');
           }
         },
         {
-          icon: $r('app.media.icon_tencentmap'),
+          icon: $r('app.media.icon_map_tencent'),
           title: '腾讯地图',
           action: (): void => {
             this.openMap('tencent', '腾讯地图');

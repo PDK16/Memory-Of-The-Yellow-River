@@ -1,5 +1,4 @@
 import { preferences } from '@kit.ArkData';
-import { router } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DbHelper } from '../repository/DbHelper';
@@ -20,9 +19,8 @@ const PREF_NAME = 'search_prefs';
 const KEY_HISTORY = 'history_keywords';
 const MAX_HISTORY = 10;
 
-@Entry
 @Component
-struct SearchPage {
+export struct SearchPage {
   @State keyword: string = '';
   @State selectedEra: string = '';
   @State selectedType: string = '';
@@ -135,22 +133,11 @@ struct SearchPage {
 
   build() {
     Column() {
-      Row() {
-        Button('返回')
-          .fontSize(14)
-          .backgroundColor(COLOR_UNSELECTED)
-          .fontColor('#111827')
-          .onClick(() => {
-            router.back();
-          })
-        Text('检索')
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#111827')
-          .margin({ left: 12 })
-          .layoutWeight(1)
-      }
-      .width('100%')
+      Text('检索')
+        .fontSize(20)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#111827')
+        .width('100%')
 
       Row({ space: 10 }) {
         TextInput({ placeholder: '搜索遗址名称 / 简介 / 考古发现', text: this.keyword })

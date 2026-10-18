@@ -88,6 +88,16 @@ const DDL: string[] = [
     action TEXT NOT NULL,
     ts INTEGER NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS guides (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    cover TEXT,
+    media_json TEXT NOT NULL DEFAULT '[]',
+    author TEXT NOT NULL DEFAULT '游客',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS app_meta (
     key TEXT PRIMARY KEY,
     value TEXT

@@ -26,9 +26,8 @@ interface CollectionItem {
   dateText: string;
 }
 
-@Entry
 @Component
-struct CollectionPage {
+export struct CollectionPage {
   @State items: CollectionItem[] = [];
   @State tags: Tag[] = [];
   @State selectedTagId: number = 0;
@@ -297,18 +296,10 @@ struct CollectionPage {
   build() {
     Column() {
       Row() {
-        Button('返回')
-          .fontSize(14)
-          .backgroundColor(COLOR_UNSELECTED)
-          .fontColor('#111827')
-          .onClick(() => {
-            router.back();
-          })
         Text('我的收藏')
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
           .fontColor('#111827')
-          .margin({ left: 12 })
           .layoutWeight(1)
         Text('备份')
           .fontSize(14)

@@ -22,7 +22,7 @@ export function eraColor(era: string): string {
   return '#8B5CF6';
 }
 
-export const COLOR_PRIMARY: string = '#8B5CF6';
+export const COLOR_PRIMARY: string = '#111827';
 export const COLOR_TEXT_PRIMARY: string = '#111827';
 export const COLOR_TEXT_SECONDARY: string = '#6B7280';
 export const COLOR_TEXT_TERTIARY: string = '#9CA3AF';

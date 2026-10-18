@@ -1,4 +1,3 @@
-import { router } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DbHelper } from '../repository/DbHelper';
@@ -66,9 +65,8 @@ struct RenameThemeDialog {
   }
 }
 
-@Entry
 @Component
-struct GraphPage {
+export struct GraphPage {
   @State themes: ThemeNode[] = [];
   @State edges: ThemeEdge[] = [];
   @State sites: Site[] = [];
@@ -254,21 +252,11 @@ struct GraphPage {
   build() {
     Scroll() {
       Column({ space: 12 }) {
-        Row({ space: 12 }) {
-          Button('返回')
-            .fontSize(14)
-            .backgroundColor(COLOR_UNSELECTED)
-            .fontColor('#111827')
-            .onClick(() => {
-              router.back();
-            })
-          Text('黄河知识图谱')
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(COLOR_TEXT_PRIMARY)
-            .layoutWeight(1)
-        }
-        .width('100%')
+        Text('黄河知识图谱')
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(COLOR_TEXT_PRIMARY)
+          .width('100%')
 
         Row({ space: 10 }) {
           TextInput({ placeholder: '新建主题，如「彩陶之路」', text: $$this.newThemeName })

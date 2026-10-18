@@ -14,10 +14,16 @@ import { SiteCard } from '../components/SiteCard';
 import { COLOR_TEXT_SECONDARY, COLOR_TEXT_TERTIARY } from '../common/constants/Constants';
 import { RouteUtil } from '../common/utils/RouteUtil';
 import { SiteImageUtil } from '../common/utils/SiteImageUtil';
+import { SearchPage } from './SearchPage';
+import { CollectionPage } from './CollectionPage';
+import { GraphPage } from './GraphPage';
+import { GuidePage } from './GuidePage';
+import { MyPage } from './MyPage';
 
 const TAG = 'HomePage';
 const INK_COLOR: string = '#1A1A1A';
 const OCHRE_COLOR: string = '#B45309';
+const TAB_INACTIVE_COLOR: string = '#9CA3AF';
 const SEAL_RED: string = '#C3272B';
 const BRUSH_FONT: string = 'HhjyBrushKai';
 const MAX_LIST_COUNT: number = 5;
@@ -43,6 +49,8 @@ struct Index {
   @State filteredSites: Site[] = [];
   @State activeEra: string = '全部';
   @State heroIndex: number = 0;
+  @State currentTab: number = 0;
+  @Provide refreshTick: number = 0;
   // 悬浮 AI 小机器人（可拖动，遗址考古造型）
   @State ballX: number = 0;
   @State ballY: number = 0;
@@ -59,7 +67,7 @@ struct Index {
     this.screenW = px2vp(disp.width);
     this.screenH = px2vp(disp.height);
     this.ballX = this.screenW - 68;
-    this.ballY = this.screenH - 200;
+    this.ballY = this.screenH - 260;
     this.loadRecommend();
     this.loadAnnouncements();
     this.loadAllSites();
@@ -67,6 +75,7 @@ struct Index {
 
   onPageShow(): void {
     this.refreshUser();
+    this.refreshTick++;
     // 回到主页时触发云端全量同步（内部 60s 节流；未登录静默跳过）
     CloudSyncService.syncAll(getContext(this)).catch((): void => {
     });
@@ -247,8 +256,70 @@ struct Index {
 
   build() {
     Stack() {
-      Scroll() {
-        Column() {
+      Tabs({ barPosition: BarPosition.End, index: this.currentTab }) {
+        TabContent() {
+          this.homeTab()
+        }
+        .tabBar(this.tabItem(0, '首页', $r('app.media.icon_home')))
+
+        TabContent() {
+          SearchPage()
+        }
+        .tabBar(this.tabItem(1, '检索', $r('app.media.icon_search2')))
+
+        TabContent() {
+          CollectionPage()
+        }
+        .tabBar(this.tabItem(2, '收藏', $r('app.media.icon_collect')))
+
+        TabContent() {
+          GuidePage()
+        }
+        .tabBar(this.tabItem(3, '攻略', $r('app.media.icon_guide')))
+
+        TabContent() {
+          GraphPage()
+        }
+        .tabBar(this.tabItem(4, '图谱', $r('app.media.icon_graph')))
+
+        TabContent() {
+          MyPage()
+        }
+        .tabBar(this.tabItem(5, '我的', $r('app.media.icon_me')))
+      }
+      .scrollable(false)
+      .barMode(BarMode.Fixed)
+      .onChange((index: number) => {
+        this.currentTab = index;
+      })
+      .width('100%')
+      .height('100%')
+
+      this.floatingAiBall()
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  tabItem(index: number, label: string, icon: Resource) {
+    Column({ space: 3 }) {
+      Image(icon)
+        .width(22)
+        .height(22)
+        .fillColor(this.currentTab === index ? OCHRE_COLOR : TAB_INACTIVE_COLOR)
+      Text(label)
+        .fontSize(10)
+        .fontWeight(this.currentTab === index ? FontWeight.Medium : FontWeight.Normal)
+        .fontColor(this.currentTab === index ? OCHRE_COLOR : TAB_INACTIVE_COLOR)
+    }
+    .justifyContent(FlexAlign.Center)
+  }
+
+  @Builder
+  homeTab() {
+    Scroll() {
+      Column() {
         // ===== 顶栏：头像 + 问候 + 铃铛 =====
         Row() {
           Row({ space: 10 }) {
@@ -266,8 +337,10 @@ struct Index {
           .layoutWeight(1)
 
           Stack({ alignContent: Alignment.TopEnd }) {
-            Text('🔔')
-              .fontSize(22)
+            Image($r('app.media.icon_bell'))
+              .width(22)
+              .height(22)
+              .objectFit(ImageFit.Contain)
             if (this.announcements.length > 0) {
               Circle({ width: 8, height: 8 })
                 .fill('#EF4444')
@@ -492,23 +565,12 @@ struct Index {
           .fontSize(15)
           .fontWeight(FontWeight.Medium)
           .fontColor('#FFFFFF')
-          .backgroundColor('#7C3AED')
+          .backgroundColor('#111827')
           .borderRadius(999)
           .margin({ top: 12 })
           .onClick(() => {
             goTo('pages/RoamPage');
           })
-
-        // ===== 快捷功能入口 =====
-        Row() {
-          this.quickItem($r('app.media.icon_search'), '检索', 'pages/SearchPage')
-          this.quickItem($r('app.media.icon_collect'), '收藏', 'pages/CollectionPage')
-          this.quickItem($r('app.media.icon_graph'), '图谱', 'pages/GraphPage')
-          this.quickItem($r('app.media.icon_vip'), '会员', 'pages/VipPage')
-        }
-        .width('100%')
-        .justifyContent(FlexAlign.SpaceBetween)
-        .margin({ top: 24 })
 
         // ===== 全部遗址列表 =====
         if (this.filteredSites.length > 0) {
@@ -545,7 +607,7 @@ struct Index {
               .textAlign(TextAlign.Center)
               .padding({ top: 14, bottom: 6 })
               .onClick(() => {
-                goTo('pages/SearchPage');
+                this.currentTab = 1;
               })
           }
         } else if (this.loadingDone && this.allSites.length === 0) {
@@ -589,11 +651,6 @@ struct Index {
     .width('100%')
     .height('100%')
     .scrollBar(BarState.Off)
-
-      this.floatingAiBall()
-    }
-    .width('100%')
-    .height('100%')
   }
 
   @Builder
@@ -658,7 +715,7 @@ struct Index {
         })
         .onActionEnd(() => {
           this.ballX = Math.min(Math.max(this.ballX, 8), this.screenW - 60);
-          this.ballY = Math.min(Math.max(this.ballY, 64), this.screenH - 60);
+          this.ballY = Math.min(Math.max(this.ballY, 64), this.screenH - 130);
         })
     )
   }
@@ -720,26 +777,6 @@ struct Index {
     .backgroundColor('#2E3A46')
     .onClick(() => {
       RouteUtil.goSiteDetail(site.id);
-    })
-  }
-
-  @Builder
-  quickItem(iconRes: Resource, label: string, route: string) {
-    Column({ space: 6 }) {
-      Image(iconRes)
-        .width(46)
-        .height(46)
-        .borderRadius(23)
-        .backgroundColor('#F5F5F5')
-        .padding(11)
-        .objectFit(ImageFit.Contain)
-      Text(label)
-        .fontSize(11)
-        .fontColor(COLOR_TEXT_SECONDARY)
-    }
-    .alignItems(HorizontalAlign.Center)
-    .onClick(() => {
-      goTo(route);
     })
   }
 

@@ -1,11 +1,10 @@
 {
   "src": [
     "pages/Index",
-    "pages/SearchPage",
+    "pages/GuideEditPage",
+    "pages/GuideDetailPage",
     "pages/SiteDetailPage",
-    "pages/CollectionPage",
     "pages/BackupPage",
-    "pages/GraphPage",
     "pages/DataSourcesPage",
     "pages/TwinScenePage",
     "pages/Spike3DPage",
@@ -15,6 +14,7 @@
     "pages/NotificationCenterPage",
     "pages/NotificationDetailPage",
     "pages/RoamPage",
-    "pages/MapPreviewPage"
+    "pages/MapPreviewPage",
+    "pages/MyGuidesPage"
   ]
 }

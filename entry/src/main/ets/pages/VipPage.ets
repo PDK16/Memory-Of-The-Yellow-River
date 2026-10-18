@@ -103,7 +103,7 @@ struct VipPage {
       return;
     }
     if (this.savedUser === undefined) {
-      this.message = '请先在「我的」页登录后再购买';
+      this.message = '请先登录后再购买';
       this.messageOk = false;
       return;
     }
@@ -217,7 +217,7 @@ struct VipPage {
   build() {
     Scroll() {
       Column({ space: 16 }) {
-        Row({ space: 12 }) {
+        Row() {
           Button('返回')
             .fontSize(14)
             .backgroundColor(COLOR_UNSELECTED)
@@ -229,6 +229,7 @@ struct VipPage {
             .fontSize(20)
             .fontWeight(FontWeight.Bold)
             .fontColor('#111827')
+            .margin({ left: 12 })
             .layoutWeight(1)
         }
         .width('100%')
@@ -257,7 +258,6 @@ struct VipPage {
       .width('100%')
     }
     .width('100%')
-    .height('100%')
     .scrollBar(BarState.Off)
   }
 }
