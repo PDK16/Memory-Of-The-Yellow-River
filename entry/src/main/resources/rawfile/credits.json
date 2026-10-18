@@ -37,6 +37,24 @@
       "source": "项目团队整理（与 credits.json、scripts/site-image-urls.json 同源）",
       "license": "CC BY 4.0",
       "note": "“数据来源”页面的展示数据：基础数据与遗址照片来源（已去重）"
+    },
+    {
+      "path": "resources/rawfile/header/yellow_river_ink.png",
+      "source": "项目团队程序化生成（Python PIL 绘制，黄河全线简化坐标 Catmull-Rom 插值）",
+      "license": "MIT",
+      "note": "首页标题卡片“九曲黄河”水墨缎带底图（1200x520 透明 PNG，261KB），多通道高斯模糊模拟水墨晕染与飞白，仅用于装饰"
+    },
+    {
+      "path": "resources/rawfile/header/yellow_river_photo.jpg",
+      "source": "用户提供（黄河航拍蜿蜒河道山川图，692x980）",
+      "license": "待确认（用户提供素材，仅限赛事学习演示使用；若需公开分发请补充来源与授权）",
+      "note": "用户素材原图；标题卡片背景横幅 yellow_river_photo_wide.jpg（692x280）由本图中段裁切而来"
+    },
+    {
+      "path": "resources/rawfile/fonts/title_kai.ttf",
+      "source": "马善政毛笔楷书 Ma Shan Zheng（Google Fonts，github.com/google/fonts），fonttools 子集化仅保留标题用字",
+      "license": "SIL Open Font License 1.1",
+      "note": "首页标题毛笔手写字体子集（25KB），仅含“探索黄河文明开启千年之旅九曲安澜华夏源脉”等约40字，未收录字自动回退系统字体"
     }
   ]
 }

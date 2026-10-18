@@ -17,6 +17,9 @@ import { SiteImageUtil } from '../common/utils/SiteImageUtil';
 
 const TAG = 'HomePage';
 const INK_COLOR: string = '#1A1A1A';
+const OCHRE_COLOR: string = '#B45309';
+const SEAL_RED: string = '#C3272B';
+const BRUSH_FONT: string = 'HhjyBrushKai';
 const MAX_LIST_COUNT: number = 5;
 
 function goTo(route: string): void {
@@ -308,37 +311,139 @@ struct Index {
           })
         }
 
-        // ===== 大标题（两行）=====
-        Column() {
-          Text('探索黄河文明')
-            .fontSize(30)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(INK_COLOR)
-            .lineHeight(38)
-          Text('开启千年之旅')
-            .fontSize(30)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(INK_COLOR)
-            .lineHeight(38)
-          Row({ space: 6 }) {
-            Text('为你推荐')
-              .fontSize(12)
-              .fontColor(COLOR_TEXT_TERTIARY)
-              .letterSpacing(1)
-            if (this.recommendEngine !== '') {
-              Text(this.recommendEngine)
-                .fontSize(10)
-                .fontColor(this.recommendEngine === '云端 AI' ? '#7C3AED' : COLOR_TEXT_TERTIARY)
-                .backgroundColor(this.recommendEngine === '云端 AI' ? '#F5F3FF' : '#F2F4F7')
-                .borderRadius(8)
-                .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+        // ===== 大标题：毛笔字 + 黄河小图 =====
+        Row({ space: 14 }) {
+          Column() {
+            Row() {
+              Text('探索')
+                .fontSize(17)
+                .fontFamily(BRUSH_FONT)
+                .fontColor('#C9BFA6')
+                .letterSpacing(4)
+                .margin({ bottom: 7 })
+              Text('黄河文明')
+                .fontSize(34)
+                .fontWeight(FontWeight.Bold)
+                .fontFamily(BRUSH_FONT)
+                .fontColor('#F7F1E3')
+                .letterSpacing(4)
+                .textShadow({
+                  radius: 10,
+                  color: 'rgba(0, 0, 0, 0.45)',
+                  offsetX: 0,
+                  offsetY: 2
+                })
             }
+            .alignItems(VerticalAlign.Bottom)
+
+            Row() {
+              Text('开启')
+                .fontSize(17)
+                .fontFamily(BRUSH_FONT)
+                .fontColor('#C9BFA6')
+                .letterSpacing(4)
+                .margin({ bottom: 7 })
+              Text('千年之旅')
+                .fontSize(34)
+                .fontWeight(FontWeight.Bold)
+                .fontFamily(BRUSH_FONT)
+                .fontColor('#E9C87F')
+                .letterSpacing(4)
+                .textShadow({
+                  radius: 10,
+                  color: 'rgba(0, 0, 0, 0.45)',
+                  offsetX: 0,
+                  offsetY: 2
+                })
+            }
+            .alignItems(VerticalAlign.Bottom)
+            .margin({ top: 2 })
+
+            Row({ space: 8 }) {
+              Divider()
+                .color('rgba(247, 241, 227, 0.55)')
+                .strokeWidth(1)
+                .width(22)
+              Text('九曲安澜 · 华夏源脉')
+                .fontSize(12)
+                .fontFamily(BRUSH_FONT)
+                .fontColor('#E8DFC8')
+                .letterSpacing(4)
+              Divider()
+                .color('rgba(247, 241, 227, 0.55)')
+                .strokeWidth(1)
+                .width(22)
+            }
+            .margin({ top: 10 })
           }
-          .margin({ top: 8 })
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+
+          Stack({ alignContent: Alignment.TopEnd }) {
+            Image($rawfile('header/yellow_river_photo.jpg'))
+              .objectFit(ImageFit.Cover)
+              .width(112)
+              .height(112)
+              .borderRadius({ topLeft: 12, bottomLeft: 12, topRight: 0, bottomRight: 0 })
+
+            Column() {
+              Column() {
+                Text('黄')
+                  .fontSize(11)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor('#FFFFFF')
+                  .lineHeight(12)
+                Text('河')
+                  .fontSize(11)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor('#FFFFFF')
+                  .lineHeight(12)
+              }
+              .padding({ left: 3, right: 3, top: 2, bottom: 2 })
+              .border({ width: 1, color: 'rgba(255, 255, 255, 0.6)' })
+              .borderRadius(2)
+            }
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
+            .width(32)
+            .height(32)
+            .backgroundColor(SEAL_RED)
+            .borderRadius(6)
+            .rotate({ angle: -4 })
+            .shadow({ radius: 8, color: 'rgba(0, 0, 0, 0.4)', offsetX: 1, offsetY: 2 })
+            .margin({ top: -6, right: 6 })
+          }
+          .margin({ top: 4, right: -14 })
         }
-        .alignItems(HorizontalAlign.Start)
         .width('100%')
-        .margin({ top: 26 })
+        .padding({ left: 16, right: 0, top: 14, bottom: 14 })
+        .linearGradient({
+          angle: 120,
+          colors: [
+            ['#26313D', 0],
+            ['#151D26', 1]
+          ]
+        })
+        .borderRadius(16)
+        .clip(true)
+        .margin({ top: 24 })
+
+        Row({ space: 6 }) {
+          Text('为你推荐')
+            .fontSize(12)
+            .fontColor(COLOR_TEXT_TERTIARY)
+            .letterSpacing(1)
+          if (this.recommendEngine !== '') {
+            Text(this.recommendEngine)
+              .fontSize(10)
+              .fontColor(this.recommendEngine === '云端 AI' ? '#7C3AED' : COLOR_TEXT_TERTIARY)
+              .backgroundColor(this.recommendEngine === '云端 AI' ? '#F5F3FF' : '#F2F4F7')
+              .borderRadius(8)
+              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+          }
+        }
+        .width('100%')
+        .margin({ top: 10 })
 
         // ===== 主视觉：推荐遗址大图轮播（右侧出血）=====
         if (this.recommendSites.length > 0) {

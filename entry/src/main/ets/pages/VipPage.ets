@@ -38,6 +38,33 @@ function shortDate(iso: string): string {
   return iso.length >= 10 ? iso.substring(0, 10) : iso;
 }
 
+// 离线兜底套餐：与服务器 /vip/plans 数据保持一致，无网时会员中心展示不变
+function builtinPlans(): VipPlanInfo[] {
+  const list: VipPlanInfo[] = [];
+  list.push({
+    id: 1,
+    name: '体验会员',
+    price: 6,
+    durationDays: 30,
+    benefits: '["高清遗址图集", "AI 智能推荐（每日 20 次）"]'
+  });
+  list.push({
+    id: 2,
+    name: '年费会员',
+    price: 68,
+    durationDays: 365,
+    benefits: '["高清遗址图集", "AI 智能推荐（不限次）", "3D 漫游高清纹理", "专属知识图谱主题"]'
+  });
+  list.push({
+    id: 3,
+    name: '终身会员',
+    price: 198,
+    durationDays: 36500,
+    benefits: '["年费会员全部权益", "后续新增场景免费", "优先参与新功能内测"]'
+  });
+  return list;
+}
+
 @Entry
 @Component
 struct VipPage {
@@ -62,6 +89,9 @@ struct VipPage {
         this.membership = await this.cloudSvc.fetchMembership(this.savedUser.token);
       }
       this.plans = await this.cloudSvc.fetchVipPlans();
+      if (this.plans.length === 0) {
+        this.plans = builtinPlans();
+      }
       this.planLoaded = true;
     } catch (error) {
       hilog.warn(0x0000, TAG, 'loadAll failed: %{public}s', JSON.stringify(error));
