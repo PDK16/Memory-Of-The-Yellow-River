@@ -396,10 +396,10 @@ struct Index {
 
         // ===== 快捷功能入口 =====
         Row() {
-          this.quickItem('🔍', '检索', 'pages/SearchPage')
-          this.quickItem('⭐', '收藏', 'pages/CollectionPage')
-          this.quickItem('🕸️', '图谱', 'pages/GraphPage')
-          this.quickItem('👑', '会员', 'pages/VipPage')
+          this.quickItem($r('app.media.icon_search'), '检索', 'pages/SearchPage')
+          this.quickItem($r('app.media.icon_collect'), '收藏', 'pages/CollectionPage')
+          this.quickItem($r('app.media.icon_graph'), '图谱', 'pages/GraphPage')
+          this.quickItem($r('app.media.icon_vip'), '会员', 'pages/VipPage')
         }
         .width('100%')
         .justifyContent(FlexAlign.SpaceBetween)
@@ -619,15 +619,15 @@ struct Index {
   }
 
   @Builder
-  quickItem(icon: string, label: string, route: string) {
+  quickItem(iconRes: Resource, label: string, route: string) {
     Column({ space: 6 }) {
-      Text(icon)
-        .fontSize(20)
+      Image(iconRes)
         .width(46)
         .height(46)
-        .textAlign(TextAlign.Center)
         .borderRadius(23)
         .backgroundColor('#F5F5F5')
+        .padding(11)
+        .objectFit(ImageFit.Contain)
       Text(label)
         .fontSize(11)
         .fontColor(COLOR_TEXT_SECONDARY)

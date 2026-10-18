@@ -29,6 +29,19 @@ export class RouteUtil {
       });
   }
 
+  public static goMapPreview(name: string, lng: number, lat: number, subtitle: string): void {
+    const params: Record<string, Object> = {
+      'name': name,
+      'lng': lng,
+      'lat': lat,
+      'subtitle': subtitle
+    };
+    router.pushUrl({ url: 'pages/MapPreviewPage', params: params })
+      .catch((error: BusinessError) => {
+        hilog.error(0x0000, TAG, 'goMapPreview failed: %{public}s', JSON.stringify(error));
+      });
+  }
+
   public static parseSiteId(params: Object | undefined): number {
     if (params === undefined || params === null) {
       return -1;

@@ -1,5 +1,4 @@
 import { router } from '@kit.ArkUI';
-import { common } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DbHelper, SyncHolder } from '../repository/DbHelper';
@@ -8,7 +7,6 @@ import { UserDataRepository } from '../repository/UserDataRepository';
 import { RecommendService } from '../services/RecommendService';
 import { SyncService } from '../services/SyncService';
 import { CloudSyncService } from '../services/CloudSyncService';
-import { NavigationService, NavResult } from '../services/NavigationService';
 import { Site, PoemEntry } from '../model/Site';
 import { Note } from '../model/Note';
 import { Tag } from '../model/Tag';
@@ -203,21 +201,6 @@ struct SiteDetailPage {
       const err = error as BusinessError;
       hilog.error(0x0000, TAG, 'toggleFavorite failed: %{public}s', JSON.stringify(err));
     }
-  }
-
-  async startNavigation(): Promise<void> {
-    if (this.site === undefined) {
-      return;
-    }
-    const context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
-    const result: NavResult = await NavigationService.startNavigation(
-      context, this.site.name, this.site.lng, this.site.lat);
-    this.getUIContext().getPromptAction().showToast({
-      message: result === 'opened'
-        ? `正在打开百度地图，导航到${this.site.name}…`
-        : '未检测到百度地图 App，导航功能将在接入后开放',
-      duration: 2000
-    });
   }
 
   async saveNote(): Promise<void> {
@@ -443,7 +426,10 @@ struct SiteDetailPage {
               .fontSize(16)
               .backgroundColor(COLOR_PRIMARY)
               .onClick(() => {
-                this.startNavigation();
+                if (this.site !== undefined) {
+                  RouteUtil.goMapPreview(this.site.name, this.site.lng, this.site.lat,
+                    `${this.site.era} · ${this.site.type} · ${this.site.city}`);
+                }
               })
           }
           .width('100%')
