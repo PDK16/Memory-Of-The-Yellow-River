@@ -62,8 +62,8 @@ export interface FavoriteRecordsPayload {
 export const DEFAULT_ANNOUNCEMENTS: AnnouncementInfo[] = [
   {
     id: 1,
-    title: '欢迎使用黄河记忆',
-    content: '黄河记忆带你纵览仰韶至宋代 35 处黄河流域遗址，支持收藏、笔记与知识图谱。当前为首个云端增强版本。',
+    title: '欢迎使用豫河文脉',
+    content: '豫河文脉带你纵览仰韶至宋代 35 处黄河流域遗址，支持收藏、笔记与知识图谱。当前为首个云端增强版本。',
     publishAt: '2026-10-01 09:00:00'
   },
   {

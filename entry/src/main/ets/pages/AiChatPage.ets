@@ -17,7 +17,7 @@ const PREF_KEY = 'messages';
 const PAGE_SIZE = 20;     // 首次/每次下拉加载的条数
 const MAX_SAVED = 200;    // 本地最多保留的对话条数
 
-const WELCOME: string = '你好！我是黄河记忆 AI 遗址助手，熟悉 App 收录的 35 处黄河流域遗址。可以问我：\n· 仰韶村遗址为什么重要？\n· 哪些遗址适合亲子研学？\n· 隋唐洛阳城遗址该怎么逛？';
+const WELCOME: string = '你好！我是豫河文脉 AI 遗址助手，熟悉 App 收录的 35 处黄河流域遗址。可以问我：\n· 仰韶村遗址为什么重要？\n· 哪些遗址适合亲子研学？\n· 隋唐洛阳城遗址该怎么逛？';
 
 interface ChatBubble {
   role: string;      // 'user' | 'assistant'
@@ -209,8 +209,9 @@ struct AiChatPage {
     Column() {
       // ===== 顶栏 =====
       Row({ space: 12 }) {
-        Text('←')
-          .fontSize(22)
+        Button('返回')
+          .fontSize(14)
+          .backgroundColor(COLOR_UNSELECTED)
           .fontColor('#111827')
           .onClick(() => {
             router.back();

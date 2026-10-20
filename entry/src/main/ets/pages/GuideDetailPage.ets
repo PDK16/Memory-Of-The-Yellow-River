@@ -86,7 +86,7 @@ struct GuideDetailPage {
       const data: systemShare.SharedData = new systemShare.SharedData({
         utd: utd.UniformDataType.PLAIN_TEXT,
         title: g.title,
-        content: `【${g.title}】\n${g.content}\n—— 来自「黄河记忆」`
+        content: `【${g.title}】\n${g.content}\n—— 来自「豫河文脉」`
       });
       for (let i = 0; i < g.media.length; i++) {
         const m: GuideMedia = g.media[i];

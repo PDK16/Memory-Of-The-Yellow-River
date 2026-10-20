@@ -1,5 +1,5 @@
 import { router } from '@kit.ArkUI';
-import { COLOR_TEXT_PRIMARY } from '../common/constants/Constants';
+import { COLOR_UNSELECTED } from '../common/constants/Constants';
 
 @Component
 export struct BackButton {
@@ -7,9 +7,10 @@ export struct BackButton {
   };
 
   build() {
-    Text('←')
-      .fontSize(22)
-      .fontColor(COLOR_TEXT_PRIMARY)
+    Button('返回')
+      .fontSize(14)
+      .backgroundColor(COLOR_UNSELECTED)
+      .fontColor('#111827')
       .onClick(() => {
         this.onBack();
         router.back();

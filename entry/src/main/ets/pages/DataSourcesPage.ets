@@ -5,7 +5,8 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   COLOR_PRIMARY,
   COLOR_TEXT_SECONDARY,
-  COLOR_TEXT_TERTIARY
+  COLOR_TEXT_TERTIARY,
+  COLOR_UNSELECTED
 } from '../common/constants/Constants';
 
 const TAG = 'DataSourcesPage';
@@ -112,8 +113,9 @@ struct DataSourcesPage {
   build() {
     Column() {
       Row() {
-        Text('←')
-          .fontSize(22)
+        Button('返回')
+          .fontSize(14)
+          .backgroundColor(COLOR_UNSELECTED)
           .fontColor('#111827')
           .onClick(() => {
             router.back();

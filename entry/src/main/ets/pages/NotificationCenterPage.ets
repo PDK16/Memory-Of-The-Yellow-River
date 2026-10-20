@@ -9,7 +9,8 @@ import {
 import { CloudSyncService } from '../services/CloudSyncService';
 import {
   COLOR_TEXT_SECONDARY,
-  COLOR_TEXT_TERTIARY
+  COLOR_TEXT_TERTIARY,
+  COLOR_UNSELECTED
 } from '../common/constants/Constants';
 
 const TAG = 'NotificationCenterPage';
@@ -164,8 +165,9 @@ struct NotificationCenterPage {
     Column() {
       // ===== 顶栏：返回 + 标题 + 清空入口 =====
       Row() {
-        Text('←')
-          .fontSize(22)
+        Button('返回')
+          .fontSize(14)
+          .backgroundColor(COLOR_UNSELECTED)
           .fontColor('#111827')
           .onClick(() => {
             router.back();

@@ -168,13 +168,22 @@ export struct MyPage {
 
   @Builder
   accountAvatar() {
-    if (this.avatarSource() !== '') {
+    if (this.avatarSource().startsWith('http')) {
       Image(this.avatarSource())
         .width(56)
         .height(56)
         .borderRadius(28)
         .objectFit(ImageFit.Cover)
         .alt($r('app.media.startIcon'))
+        .onClick(() => {
+          goTo('pages/LoginPage');
+        })
+    } else if (this.avatarSource() !== '') {
+      Text(this.avatarSource())
+        .fontSize(26)
+        .width(56)
+        .height(56)
+        .textAlign(TextAlign.Center)
         .onClick(() => {
           goTo('pages/LoginPage');
         })
