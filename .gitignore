@@ -19,3 +19,4 @@ server/app/.env
 server/db/.env
 **/__pycache__/
 **/.pytest_cache/
+build-profile.json5
