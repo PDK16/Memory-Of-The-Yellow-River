@@ -11,7 +11,8 @@ import {
   COLOR_DANGER,
   COLOR_PRIMARY,
   COLOR_TEXT_SECONDARY,
-  COLOR_TEXT_TERTIARY
+  COLOR_TEXT_TERTIARY,
+  COLOR_UNSELECTED
 } from '../common/constants/Constants';
 
 const TAG = 'MyGuidesPage';
@@ -213,10 +214,10 @@ struct MyGuidesPage {
   build() {
     Column() {
       Row() {
-        Text('返回')
+        Button('返回')
           .fontSize(14)
-          .fontColor(COLOR_TEXT_SECONDARY)
-          .padding({ top: 6, bottom: 6 })
+          .backgroundColor(COLOR_UNSELECTED)
+          .fontColor('#111827')
           .onClick(() => {
             router.back();
           })

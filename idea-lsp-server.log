@@ -22916,3 +22916,409 @@
 
 [2026-10-20T18:15:13.319] [TRACE] [41028] - Received request 'onDidChangeWatchedFiles'. Request took 22 ms. Current Memory usage: 0.08GB. []
 
+[2026-10-21T00:47:53.152] [TRACE] [41028] - Sending request 'onDidChangeWatchedFiles'. [
+  'Params: {\n' +
+    '    "type": 36,\n' +
+    '    "data": {\n' +
+    '        "params": {\n' +
+    '            "changes": [\n' +
+    '                {\n' +
+    '                    "uri": "sourceRoot/entry/src/main/ets/services/CloudBizService.ets",\n' +
+    '                    "type": 2\n' +
+    '                },\n' +
+    '                {\n' +
+    '                    "uri": "sourceRoot/entry/src/main/ets/pages/NotificationCenterPage.ets",\n' +
+    '                    "type": 2\n' +
+    '                },\n' +
+    '                {\n' +
+    '                    "uri": "sourceRoot/entry/src/main/ets/pages/GuidePage.ets",\n' +
+    '                    "type": 2\n' +
+    '                },\n' +
+    '                {\n' +
+    '                    "uri": "sourceRoot/entry/src/main/ets/pages/MyPage.ets",\n' +
+    '                    "type": 2\n' +
+    '                },\n' +
+    '                {\n' +
+    '                    "uri": "sourceRoot/entry/src/main/ets/pages/GuideDetailPage.ets",\n' +
+    '                    "type": 2\n' +
+    '                },\n' +
+    '                {\n' +
+    '                    "uri": "sourceRoot/entry/src/main/ets/components/BackButton.ets",\n' +
+    '                    "type": 2\n' +
+    '                },\n' +
+    '                {\n' +
+    '                    "uri": "sourceRoot/entry/src/main/ets/pages/AiChatPage.ets",\n' +
+    '                    "type": 2\n' +
+    '                },\n' +
+    '                {\n' +
+    '                    "uri": "sourceRoot/entry/src/main/ets/pages/DataSourcesPage.ets",\n' +
+    '                    "type": 2\n' +
+    '                },\n' +
+    '                {\n' +
+    '                    "uri": "sourceRoot/entry/src/main/ets/pages/MyGuidesPage.ets",\n' +
+    '                    "type": 2\n' +
+    '                },\n' +
+    '                {\n' +
+    '                    "uri": "sourceRoot/entry/src/main/ets/common/constants/Constants.ets",\n' +
+    '                    "type": 2\n' +
+    '                }\n' +
+    '            ]\n' +
+    '        }\n' +
+    '    }\n' +
+    '}'
+]
+
+[2026-10-21T00:47:53.160] [INFO] [41028] - addCount: 0, changeCount: 10, delCount: 0  []
+
+[2026-10-21T00:47:53.161] [TRACE] [41028] - processFileChanges function start []
+
+[2026-10-21T00:47:53.181] [TRACE] [41028] - updateProgramByAddSingleFile start: sourceRoot/entry/src/main/ets/services/CloudBizService.ets []
+
+[2026-10-21T00:47:53.182] [TRACE] [41028] - oldSourceFile exist, get newSourceFile start []
+
+[2026-10-21T00:47:53.194] [TRACE] [41028] - acquireOrUpdateDocument: update sourceFile cost: 11.619000002741814ms []
+
+[2026-10-21T00:47:53.194] [TRACE] [41028] - processNewSourceFile handle fileReasons start []
+
+[2026-10-21T00:47:53.195] [TRACE] [41028] - processNewSourceFile handle fileReasons end []
+
+[2026-10-21T00:47:53.196] [TRACE] [41028] - processImportedModules: sourceRoot/entry/src/main/ets/services/CloudBizService.ets []
+
+[2026-10-21T00:47:53.196] [TRACE] [41028] - createProgram: resolutions cannot be reused, resolve again... []
+
+[2026-10-21T00:47:53.196] [TRACE] [41028] - resolveModuleNamesWorker start []
+
+[2026-10-21T00:47:53.198] [TRACE] [41028] - resolveModuleNamesWorker end, cost: 1.9523999989032745ms []
+
+[2026-10-21T00:47:53.200] [TRACE] [41028] - processReferencedFiles start when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.200] [TRACE] [41028] - processReferencedFiles end when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.200] [TRACE] [41028] - oldSourceFile exist, updateProgramByAddSingleFile end: sourceRoot/entry/src/main/ets/services/CloudBizService.ets, 19.440099999308586ms []
+
+[2026-10-21T00:47:53.200] [TRACE] [41028] - processFileChanges function end time(ms): 39 []
+
+[2026-10-21T00:47:53.200] [TRACE] [41028] - processFileChanges function start []
+
+[2026-10-21T00:47:53.211] [TRACE] [41028] - updateProgramByAddSingleFile start: sourceRoot/entry/src/main/ets/pages/NotificationCenterPage.ets []
+
+[2026-10-21T00:47:53.211] [TRACE] [41028] - oldSourceFile exist, get newSourceFile start []
+
+[2026-10-21T00:47:53.214] [TRACE] [41028] - acquireOrUpdateDocument: update sourceFile cost: 3.002199999988079ms []
+
+[2026-10-21T00:47:53.214] [TRACE] [41028] - processNewSourceFile handle fileReasons start []
+
+[2026-10-21T00:47:53.215] [TRACE] [41028] - processNewSourceFile handle fileReasons end []
+
+[2026-10-21T00:47:53.215] [TRACE] [41028] - processImportedModules: sourceRoot/entry/src/main/ets/pages/NotificationCenterPage.ets []
+
+[2026-10-21T00:47:53.215] [TRACE] [41028] - createProgram: resolutions cannot be reused, resolve again... []
+
+[2026-10-21T00:47:53.215] [TRACE] [41028] - resolveModuleNamesWorker start []
+
+[2026-10-21T00:47:53.215] [TRACE] [41028] - resolveModuleNamesWorker end, cost: 0.5001000016927719ms []
+
+[2026-10-21T00:47:53.216] [TRACE] [41028] - processReferencedFiles start when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.216] [TRACE] [41028] - processReferencedFiles end when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.217] [TRACE] [41028] - oldSourceFile exist, updateProgramByAddSingleFile end: sourceRoot/entry/src/main/ets/pages/NotificationCenterPage.ets, 5.442800000309944ms []
+
+[2026-10-21T00:47:53.217] [TRACE] [41028] - processFileChanges function end time(ms): 17 []
+
+[2026-10-21T00:47:53.217] [TRACE] [41028] - processFileChanges function start []
+
+[2026-10-21T00:47:53.217] [TRACE] [41028] - updateProgramByAddSingleFile start: sourceRoot/entry/src/main/ets/pages/GuidePage.ets []
+
+[2026-10-21T00:47:53.218] [TRACE] [41028] - oldSourceFile exist, get newSourceFile start []
+
+[2026-10-21T00:47:53.238] [TRACE] [41028] - acquireOrUpdateDocument: update sourceFile cost: 20.129300005733967ms []
+
+[2026-10-21T00:47:53.238] [TRACE] [41028] - processNewSourceFile handle fileReasons start []
+
+[2026-10-21T00:47:53.238] [TRACE] [41028] - processNewSourceFile handle fileReasons end []
+
+[2026-10-21T00:47:53.238] [TRACE] [41028] - processImportedModules: sourceRoot/entry/src/main/ets/pages/GuidePage.ets []
+
+[2026-10-21T00:47:53.238] [TRACE] [41028] - createProgram: resolutions cannot be reused, resolve again... []
+
+[2026-10-21T00:47:53.238] [TRACE] [41028] - resolveModuleNamesWorker start []
+
+[2026-10-21T00:47:53.239] [TRACE] [41028] - resolveModuleNamesWorker end, cost: 0.7444000020623207ms []
+
+[2026-10-21T00:47:53.240] [TRACE] [41028] - processReferencedFiles start when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.240] [TRACE] [41028] - processReferencedFiles end when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.240] [TRACE] [41028] - oldSourceFile exist, updateProgramByAddSingleFile end: sourceRoot/entry/src/main/ets/pages/GuidePage.ets, 23.000200003385544ms []
+
+[2026-10-21T00:47:53.240] [TRACE] [41028] - processFileChanges function end time(ms): 23 []
+
+[2026-10-21T00:47:53.241] [TRACE] [41028] - processFileChanges function start []
+
+[2026-10-21T00:47:53.255] [TRACE] [41028] - updateProgramByAddSingleFile start: sourceRoot/entry/src/main/ets/pages/MyPage.ets []
+
+[2026-10-21T00:47:53.255] [TRACE] [41028] - oldSourceFile exist, get newSourceFile start []
+
+[2026-10-21T00:47:53.258] [TRACE] [41028] - acquireOrUpdateDocument: update sourceFile cost: 3.3998000025749207ms []
+
+[2026-10-21T00:47:53.258] [TRACE] [41028] - processNewSourceFile handle fileReasons start []
+
+[2026-10-21T00:47:53.259] [TRACE] [41028] - processNewSourceFile handle fileReasons end []
+
+[2026-10-21T00:47:53.259] [TRACE] [41028] - processImportedModules: sourceRoot/entry/src/main/ets/pages/MyPage.ets []
+
+[2026-10-21T00:47:53.259] [TRACE] [41028] - createProgram: resolutions cannot be reused, resolve again... []
+
+[2026-10-21T00:47:53.259] [TRACE] [41028] - resolveModuleNamesWorker start []
+
+[2026-10-21T00:47:53.260] [TRACE] [41028] - resolveModuleNamesWorker end, cost: 0.8070999979972839ms []
+
+[2026-10-21T00:47:53.260] [TRACE] [41028] - processReferencedFiles start when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.260] [TRACE] [41028] - processReferencedFiles end when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.260] [TRACE] [41028] - oldSourceFile exist, updateProgramByAddSingleFile end: sourceRoot/entry/src/main/ets/pages/MyPage.ets, 5.569099999964237ms []
+
+[2026-10-21T00:47:53.260] [TRACE] [41028] - processFileChanges function end time(ms): 19 []
+
+[2026-10-21T00:47:53.260] [TRACE] [41028] - processFileChanges function start []
+
+[2026-10-21T00:47:53.271] [TRACE] [41028] - updateProgramByAddSingleFile start: sourceRoot/entry/src/main/ets/pages/GuideDetailPage.ets []
+
+[2026-10-21T00:47:53.271] [TRACE] [41028] - oldSourceFile exist, get newSourceFile start []
+
+[2026-10-21T00:47:53.273] [TRACE] [41028] - acquireOrUpdateDocument: update sourceFile cost: 2.2352000027894974ms []
+
+[2026-10-21T00:47:53.274] [TRACE] [41028] - processNewSourceFile handle fileReasons start []
+
+[2026-10-21T00:47:53.274] [TRACE] [41028] - processNewSourceFile handle fileReasons end []
+
+[2026-10-21T00:47:53.274] [TRACE] [41028] - processImportedModules: sourceRoot/entry/src/main/ets/pages/GuideDetailPage.ets []
+
+[2026-10-21T00:47:53.274] [TRACE] [41028] - createProgram: resolutions cannot be reused, resolve again... []
+
+[2026-10-21T00:47:53.274] [TRACE] [41028] - resolveModuleNamesWorker start []
+
+[2026-10-21T00:47:53.275] [TRACE] [41028] - resolveModuleNamesWorker end, cost: 1.4297000020742416ms []
+
+[2026-10-21T00:47:53.276] [TRACE] [41028] - processReferencedFiles start when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.276] [TRACE] [41028] - processReferencedFiles end when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.276] [TRACE] [41028] - oldSourceFile exist, updateProgramByAddSingleFile end: sourceRoot/entry/src/main/ets/pages/GuideDetailPage.ets, 5.248400002717972ms []
+
+[2026-10-21T00:47:53.276] [TRACE] [41028] - processFileChanges function end time(ms): 16 []
+
+[2026-10-21T00:47:53.276] [TRACE] [41028] - processFileChanges function start []
+
+[2026-10-21T00:47:53.285] [TRACE] [41028] - updateProgramByAddSingleFile start: sourceRoot/entry/src/main/ets/components/BackButton.ets []
+
+[2026-10-21T00:47:53.285] [TRACE] [41028] - oldSourceFile exist, get newSourceFile start []
+
+[2026-10-21T00:47:53.285] [TRACE] [41028] - acquireOrUpdateDocument: update sourceFile cost: 0.4109000042080879ms []
+
+[2026-10-21T00:47:53.285] [TRACE] [41028] - processNewSourceFile handle fileReasons start []
+
+[2026-10-21T00:47:53.285] [TRACE] [41028] - processNewSourceFile handle fileReasons end []
+
+[2026-10-21T00:47:53.285] [TRACE] [41028] - processImportedModules: sourceRoot/entry/src/main/ets/components/BackButton.ets []
+
+[2026-10-21T00:47:53.285] [TRACE] [41028] - createProgram: resolutions cannot be reused, resolve again... []
+
+[2026-10-21T00:47:53.286] [TRACE] [41028] - resolveModuleNamesWorker start []
+
+[2026-10-21T00:47:53.286] [TRACE] [41028] - resolveModuleNamesWorker end, cost: 0.25459999591112137ms []
+
+[2026-10-21T00:47:53.286] [TRACE] [41028] - processReferencedFiles start when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.286] [TRACE] [41028] - processReferencedFiles end when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.286] [TRACE] [41028] - oldSourceFile exist, updateProgramByAddSingleFile end: sourceRoot/entry/src/main/ets/components/BackButton.ets, 1.5578000023961067ms []
+
+[2026-10-21T00:47:53.286] [TRACE] [41028] - processFileChanges function end time(ms): 10 []
+
+[2026-10-21T00:47:53.286] [TRACE] [41028] - processFileChanges function start []
+
+[2026-10-21T00:47:53.300] [TRACE] [41028] - updateProgramByAddSingleFile start: sourceRoot/entry/src/main/ets/pages/AiChatPage.ets []
+
+[2026-10-21T00:47:53.300] [TRACE] [41028] - oldSourceFile exist, get newSourceFile start []
+
+[2026-10-21T00:47:53.302] [TRACE] [41028] - acquireOrUpdateDocument: update sourceFile cost: 2.339599996805191ms []
+
+[2026-10-21T00:47:53.302] [TRACE] [41028] - processNewSourceFile handle fileReasons start []
+
+[2026-10-21T00:47:53.302] [TRACE] [41028] - processNewSourceFile handle fileReasons end []
+
+[2026-10-21T00:47:53.302] [TRACE] [41028] - processImportedModules: sourceRoot/entry/src/main/ets/pages/AiChatPage.ets []
+
+[2026-10-21T00:47:53.303] [TRACE] [41028] - createProgram: resolutions cannot be reused, resolve again... []
+
+[2026-10-21T00:47:53.303] [TRACE] [41028] - resolveModuleNamesWorker start []
+
+[2026-10-21T00:47:53.303] [TRACE] [41028] - resolveModuleNamesWorker end, cost: 0.5216000005602837ms []
+
+[2026-10-21T00:47:53.303] [TRACE] [41028] - processReferencedFiles start when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.303] [TRACE] [41028] - processReferencedFiles end when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.303] [TRACE] [41028] - oldSourceFile exist, updateProgramByAddSingleFile end: sourceRoot/entry/src/main/ets/pages/AiChatPage.ets, 3.6736999973654747ms []
+
+[2026-10-21T00:47:53.304] [TRACE] [41028] - processFileChanges function end time(ms): 18 []
+
+[2026-10-21T00:47:53.304] [TRACE] [41028] - processFileChanges function start []
+
+[2026-10-21T00:47:53.304] [TRACE] [41028] - updateProgramByAddSingleFile start: sourceRoot/entry/src/main/ets/pages/DataSourcesPage.ets []
+
+[2026-10-21T00:47:53.304] [TRACE] [41028] - oldSourceFile exist, get newSourceFile start []
+
+[2026-10-21T00:47:53.307] [TRACE] [41028] - acquireOrUpdateDocument: update sourceFile cost: 2.587899997830391ms []
+
+[2026-10-21T00:47:53.307] [TRACE] [41028] - processNewSourceFile handle fileReasons start []
+
+[2026-10-21T00:47:53.307] [TRACE] [41028] - processNewSourceFile handle fileReasons end []
+
+[2026-10-21T00:47:53.307] [TRACE] [41028] - processImportedModules: sourceRoot/entry/src/main/ets/pages/DataSourcesPage.ets []
+
+[2026-10-21T00:47:53.307] [TRACE] [41028] - createProgram: resolutions cannot be reused, resolve again... []
+
+[2026-10-21T00:47:53.307] [TRACE] [41028] - resolveModuleNamesWorker start []
+
+[2026-10-21T00:47:53.307] [TRACE] [41028] - resolveModuleNamesWorker end, cost: 0.24970000237226486ms []
+
+[2026-10-21T00:47:53.308] [TRACE] [41028] - processReferencedFiles start when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.308] [TRACE] [41028] - processReferencedFiles end when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.308] [TRACE] [41028] - oldSourceFile exist, updateProgramByAddSingleFile end: sourceRoot/entry/src/main/ets/pages/DataSourcesPage.ets, 3.714699998497963ms []
+
+[2026-10-21T00:47:53.308] [TRACE] [41028] - processFileChanges function end time(ms): 4 []
+
+[2026-10-21T00:47:53.308] [TRACE] [41028] - processFileChanges function start []
+
+[2026-10-21T00:47:53.312] [TRACE] [41028] - updateProgramByAddSingleFile start: sourceRoot/entry/src/main/ets/pages/MyGuidesPage.ets []
+
+[2026-10-21T00:47:53.313] [TRACE] [41028] - oldSourceFile exist, get newSourceFile start []
+
+[2026-10-21T00:47:53.315] [TRACE] [41028] - acquireOrUpdateDocument: update sourceFile cost: 1.9567000046372414ms []
+
+[2026-10-21T00:47:53.315] [TRACE] [41028] - processNewSourceFile handle fileReasons start []
+
+[2026-10-21T00:47:53.315] [TRACE] [41028] - processNewSourceFile handle fileReasons end []
+
+[2026-10-21T00:47:53.315] [TRACE] [41028] - processImportedModules: sourceRoot/entry/src/main/ets/pages/MyGuidesPage.ets []
+
+[2026-10-21T00:47:53.315] [TRACE] [41028] - createProgram: resolutions cannot be reused, resolve again... []
+
+[2026-10-21T00:47:53.315] [TRACE] [41028] - resolveModuleNamesWorker start []
+
+[2026-10-21T00:47:53.316] [TRACE] [41028] - resolveModuleNamesWorker end, cost: 1.159800000488758ms []
+
+[2026-10-21T00:47:53.317] [TRACE] [41028] - processReferencedFiles start when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.317] [TRACE] [41028] - processReferencedFiles end when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.317] [TRACE] [41028] - oldSourceFile exist, updateProgramByAddSingleFile end: sourceRoot/entry/src/main/ets/pages/MyGuidesPage.ets, 4.607099995017052ms []
+
+[2026-10-21T00:47:53.317] [TRACE] [41028] - processFileChanges function end time(ms): 9 []
+
+[2026-10-21T00:47:53.317] [TRACE] [41028] - processFileChanges function start []
+
+[2026-10-21T00:47:53.318] [TRACE] [41028] - updateProgramByAddSingleFile start: sourceRoot/entry/src/main/ets/common/constants/Constants.ets []
+
+[2026-10-21T00:47:53.318] [TRACE] [41028] - oldSourceFile exist, get newSourceFile start []
+
+[2026-10-21T00:47:53.319] [TRACE] [41028] - acquireOrUpdateDocument: update sourceFile cost: 1.2665000036358833ms []
+
+[2026-10-21T00:47:53.319] [TRACE] [41028] - processNewSourceFile handle fileReasons start []
+
+[2026-10-21T00:47:53.319] [TRACE] [41028] - processNewSourceFile handle fileReasons end []
+
+[2026-10-21T00:47:53.319] [TRACE] [41028] - processImportedModules: sourceRoot/entry/src/main/ets/common/constants/Constants.ets []
+
+[2026-10-21T00:47:53.319] [TRACE] [41028] - processReferencedFiles start when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.319] [TRACE] [41028] - processReferencedFiles end when updateProgramByAddSingleFile []
+
+[2026-10-21T00:47:53.319] [TRACE] [41028] - oldSourceFile exist, updateProgramByAddSingleFile end: sourceRoot/entry/src/main/ets/common/constants/Constants.ets, 1.6769000068306923ms []
+
+[2026-10-21T00:47:53.320] [TRACE] [41028] - processFileChanges function end time(ms): 3 []
+
+[2026-10-21T00:47:53.320] [INFO] [41028] - processEachChange cost: 159ms []
+
+[2026-10-21T00:47:53.320] [INFO] [41028] - allChangedModule length: 0 []
+
+[2026-10-21T00:47:53.320] [INFO] [41028] - refreshFilesWithErrorImport cost: 0ms []
+
+[2026-10-21T00:47:53.333] [TRACE] [41028] - TypeChecker binding all files cost: 10.314099997282028ms []
+
+[2026-10-21T00:47:53.351] [TRACE] [41028] - TypeChecker binding all files cost: 0.6546000018715858ms []
+
+[2026-10-21T00:47:53.353] [INFO] [41028] - syncChangeFilesToExtraService cost: 33ms []
+
+[2026-10-21T00:47:53.353] [INFO] [41028] - onDidChangeWatchedFiles function end time(ms): 197 []
+
+[2026-10-21T00:47:53.354] [TRACE] [41028] - Received request 'onDidChangeWatchedFiles'. Request took 204 ms. Current Memory usage: 0.06GB. []
+
+[2026-10-21T00:58:08.474] [TRACE] [41028] - Sending request 'onDidChangeWatchedFiles'. [
+  'Params: {\n' +
+    '    "type": 36,\n' +
+    '    "data": {\n' +
+    '        "params": {\n' +
+    '            "changes": [\n' +
+    '                {\n' +
+    '                    "uri": "sourceRoot/entry/src/main/ets/pages/GuidePage.ets",\n' +
+    '                    "type": 2\n' +
+    '                }\n' +
+    '            ]\n' +
+    '        }\n' +
+    '    }\n' +
+    '}'
+]
+
+[2026-10-21T00:58:08.475] [INFO] [41028] - addCount: 0, changeCount: 1, delCount: 0  []
+
+[2026-10-21T00:58:08.475] [TRACE] [41028] - processFileChanges function start []
+
+[2026-10-21T00:58:08.476] [TRACE] [41028] - updateProgramByAddSingleFile start: sourceRoot/entry/src/main/ets/pages/GuidePage.ets []
+
+[2026-10-21T00:58:08.476] [TRACE] [41028] - oldSourceFile exist, get newSourceFile start []
+
+[2026-10-21T00:58:08.478] [TRACE] [41028] - acquireOrUpdateDocument: update sourceFile cost: 1.741799995303154ms []
+
+[2026-10-21T00:58:08.478] [TRACE] [41028] - processNewSourceFile handle fileReasons start []
+
+[2026-10-21T00:58:08.478] [TRACE] [41028] - processNewSourceFile handle fileReasons end []
+
+[2026-10-21T00:58:08.478] [TRACE] [41028] - processImportedModules: sourceRoot/entry/src/main/ets/pages/GuidePage.ets []
+
+[2026-10-21T00:58:08.478] [TRACE] [41028] - createProgram: resolutions cannot be reused, resolve again... []
+
+[2026-10-21T00:58:08.478] [TRACE] [41028] - resolveModuleNamesWorker start []
+
+[2026-10-21T00:58:08.479] [TRACE] [41028] - resolveModuleNamesWorker end, cost: 0.620899997651577ms []
+
+[2026-10-21T00:58:08.480] [TRACE] [41028] - processReferencedFiles start when updateProgramByAddSingleFile []
+
+[2026-10-21T00:58:08.480] [TRACE] [41028] - processReferencedFiles end when updateProgramByAddSingleFile []
+
+[2026-10-21T00:58:08.480] [TRACE] [41028] - oldSourceFile exist, updateProgramByAddSingleFile end: sourceRoot/entry/src/main/ets/pages/GuidePage.ets, 3.7197999954223633ms []
+
+[2026-10-21T00:58:08.480] [TRACE] [41028] - processFileChanges function end time(ms): 5 []
+
+[2026-10-21T00:58:08.480] [INFO] [41028] - processEachChange cost: 5ms []
+
+[2026-10-21T00:58:08.480] [INFO] [41028] - allChangedModule length: 0 []
+
+[2026-10-21T00:58:08.480] [INFO] [41028] - refreshFilesWithErrorImport cost: 0ms []
+
+[2026-10-21T00:58:08.486] [TRACE] [41028] - TypeChecker binding all files cost: 4.102300003170967ms []
+
+[2026-10-21T00:58:08.492] [TRACE] [41028] - TypeChecker binding all files cost: 0.46229999512434006ms []
+
+[2026-10-21T00:58:08.493] [INFO] [41028] - syncChangeFilesToExtraService cost: 13ms []
+
+[2026-10-21T00:58:08.493] [INFO] [41028] - onDidChangeWatchedFiles function end time(ms): 18 []
+
+[2026-10-21T00:58:08.493] [TRACE] [41028] - Received request 'onDidChangeWatchedFiles'. Request took 19 ms. Current Memory usage: 0.07GB. []
+
