@@ -15,6 +15,9 @@
     "pages/NotificationDetailPage",
     "pages/RoamPage",
     "pages/MapPreviewPage",
-    "pages/MyGuidesPage"
+    "pages/MyGuidesPage",
+    "pages/GuideFeedDetailPage",
+    "pages/PublishTextGuidePage",
+    "pages/PublishVideoGuidePage"
   ]
 }

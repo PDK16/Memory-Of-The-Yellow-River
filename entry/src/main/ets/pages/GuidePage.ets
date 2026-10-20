@@ -1,285 +1,210 @@
+/**
+ * 攻略 Tab 主页面：小红书 + 抖音混合信息流。
+ *
+ * 布局：
+ * 1. 顶部「推荐 / 关注」页签（可切换）+ 右上角发布按钮（+）；
+ * 2. 单列攻略卡片信息流（GuideFeedCard），上下滑动浏览；
+ *    列表开启 ScrollSnap 吸附（START 对齐），实现"类似抖音"的逐条上下滑切换体验，
+ *    当前吸附项作为"激活项"传给卡片（视频攻略仅激活时自动静音播放）；
+ * 3. 点击 + 弹出发布选择弹窗：发布文字攻略 / 上传视频攻略。
+ *
+ * 数据为本地模拟数据（GuideFeedStore），通过 emitter 事件 EVENT_FEED_CHANGED
+ * 感知发布页新发布的内容并刷新列表。
+ */
 import { router } from '@kit.ArkUI';
-import { common } from '@kit.AbilityKit';
 import { BusinessError, emitter } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { systemShare } from '@kit.ShareKit';
-import { uniformTypeDescriptor as utd } from '@kit.ArkData';
-import { fileUri } from '@kit.CoreFileKit';
-import { DbHelper } from '../repository/DbHelper';
-import { GuideRepository } from '../repository/GuideRepository';
-import { Guide, GuideMedia, EVENT_GUIDES_CHANGED } from '../model/Guide';
-import { formatTime } from '../common/utils/TimeUtil';
+import { EVENT_FEED_CHANGED, GuideFeedItem } from '../model/GuideFeed';
+import { GuideFeedStore } from '../services/GuideFeedStore';
+import { GuideFeedCard } from '../components/GuideFeedCard';
 import {
   COLOR_DANGER,
-  COLOR_PRIMARY,
   COLOR_TEXT_SECONDARY,
   COLOR_TEXT_TERTIARY,
   COLOR_UNSELECTED
 } from '../common/constants/Constants';
 
 const TAG = 'GuidePage';
+/** 页签索引：0-推荐 1-关注 */
+const TAB_RECOMMEND: number = 0;
+const TAB_FOLLOW: number = 1;
 
 @Component
 export struct GuidePage {
-  @State guides: Guide[] = [];
-  @State loaded: boolean = false;
-  private onGuidesChanged = (data: emitter.EventData): void => {
-    this.loadGuides();
+  /** 当前页签：0-推荐 1-关注 */
+  @State currentTab: number = TAB_RECOMMEND;
+  /** 当前页签下的信息流条目 */
+  @State feeds: GuideFeedItem[] = [];
+  /** 当前吸附停留（激活）项索引：视频攻略仅在该项自动播放 */
+  @State activeIndex: number = 0;
+
+  private store: GuideFeedStore = GuideFeedStore.getInstance();
+  private onFeedChanged = (data: emitter.EventData): void => {
+    this.reloadFeeds();
   };
 
   aboutToAppear(): void {
-    this.loadGuides();
-    const event: emitter.InnerEvent = { eventId: EVENT_GUIDES_CHANGED };
-    emitter.on(event, this.onGuidesChanged);
+    this.reloadFeeds();
+    const event: emitter.InnerEvent = { eventId: EVENT_FEED_CHANGED };
+    emitter.on(event, this.onFeedChanged);
   }
 
   aboutToDisappear(): void {
-    emitter.off(EVENT_GUIDES_CHANGED, this.onGuidesChanged);
+    emitter.off(EVENT_FEED_CHANGED, this.onFeedChanged);
   }
 
-  private viewGuide(id: number): void {
-    const params: Record<string, Object> = { 'guideId': id };
-    router.pushUrl({ url: 'pages/GuideDetailPage', params: params })
-      .catch((error: BusinessError) => {
-        hilog.error(0x0000, TAG, 'pushUrl GuideDetailPage failed: %{public}s', JSON.stringify(error));
-      });
-  }
-
-  private async loadGuides(): Promise<void> {
-    try {
-      const store = await DbHelper.getRdbStore(getContext(this));
-      const repo: GuideRepository = new GuideRepository(store);
-      this.guides = await repo.listGuides();
-    } catch (error) {
-      const err = error as BusinessError;
-      hilog.error(0x0000, TAG, 'loadGuides failed: %{public}s', JSON.stringify(err));
+  /** 按当前页签重新拉取信息流（发布成功后由事件触发刷新） */
+  private reloadFeeds(): void {
+    if (this.currentTab === TAB_RECOMMEND) {
+      this.feeds = this.store.listAll();
+    } else {
+      this.feeds = this.store.listFollowed();
     }
-    this.loaded = true;
+    this.activeIndex = 0;
   }
 
-  private toast(msg: string): void {
-    this.getUIContext().getPromptAction().showToast({ message: msg, duration: 2000 });
-  }
-
-  private goEdit(): void {
-    router.pushUrl({ url: 'pages/GuideEditPage' })
-      .catch((error: BusinessError) => {
-        hilog.error(0x0000, TAG, 'pushUrl GuideEditPage failed: %{public}s', JSON.stringify(error));
-      });
-  }
-
-  /** 分享攻略：文本记录 + 图片/视频记录（优先原始媒体库 uri，沙箱路径兜底转 file:// uri） */
-  private shareGuide(guide: Guide): void {
-    const context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
-    try {
-      const data: systemShare.SharedData = new systemShare.SharedData({
-        utd: utd.UniformDataType.PLAIN_TEXT,
-        title: guide.title,
-        content: `【${guide.title}】\n${guide.content}\n—— 来自「黄河记忆」`
-      });
-      for (let i = 0; i < guide.media.length; i++) {
-        const m: GuideMedia = guide.media[i];
-        const uri: string = m.uri !== '' ? m.uri : fileUri.getUriFromPath(m.path);
-        if (uri === '') {
-          continue;
-        }
-        data.addRecord({
-          utd: m.kind === 'video' ? utd.UniformDataType.VIDEO : utd.UniformDataType.IMAGE,
-          uri: uri,
-          title: guide.title
-        });
-      }
-      const controller: systemShare.ShareController = new systemShare.ShareController(data);
-      controller.show(context, {
-        previewMode: guide.media.length > 0
-          ? systemShare.SharePreviewMode.DETAIL
-          : systemShare.SharePreviewMode.DEFAULT,
-        selectionMode: systemShare.SelectionMode.SINGLE
-      });
-    } catch (error) {
-      hilog.warn(0x0000, TAG, 'shareGuide failed: %{public}s', JSON.stringify(error));
-      this.toast('分享面板拉起失败');
+  /** 切换页签 */
+  private switchTab(tab: number): void {
+    if (this.currentTab === tab) {
+      return;
     }
+    this.currentTab = tab;
+    this.reloadFeeds();
   }
 
-  private confirmDelete(guide: Guide): void {
-    AlertDialog.show({
-      title: '删除攻略',
-      message: `确定删除「${guide.title}」吗？删除后不可恢复。`,
-      primaryButton: {
+  /** 跳转发布页 */
+  private goPublish(pageUrl: string): void {
+    router.pushUrl({ url: pageUrl })
+      .catch((error: BusinessError) => {
+        hilog.error(0x0000, TAG, 'pushUrl %{public}s failed: %{public}s', pageUrl, JSON.stringify(error));
+      });
+  }
+
+  /** 点击 + 号：弹出发布类型选择弹窗（文字攻略 / 视频攻略） */
+  private showPublishSheet(): void {
+    ActionSheet.show({
+      title: '发布攻略',
+      message: '请选择要发布的攻略类型',
+      confirm: {
         value: '取消',
         action: (): void => {
         }
       },
-      secondaryButton: {
-        value: '删除',
-        fontColor: COLOR_DANGER,
-        action: (): void => {
-          this.deleteGuide(guide.id);
-        }
-      },
       cancel: (): void => {
-      }
+      },
+      sheets: [
+        {
+          title: '发布文字攻略',
+          action: (): void => {
+            this.goPublish('pages/PublishTextGuidePage');
+          }
+        },
+        {
+          title: '上传视频攻略',
+          action: (): void => {
+            this.goPublish('pages/PublishVideoGuidePage');
+          }
+        }
+      ]
     });
   }
 
-  private async deleteGuide(id: number): Promise<void> {
-    try {
-      const store = await DbHelper.getRdbStore(getContext(this));
-      const repo: GuideRepository = new GuideRepository(store);
-      await repo.deleteGuide(id);
-      this.toast('攻略已删除');
-    } catch (error) {
-      const err = error as BusinessError;
-      hilog.error(0x0000, TAG, 'deleteGuide failed: %{public}s', JSON.stringify(err));
-      this.toast('删除失败，请重试');
-    }
-    await this.loadGuides();
-  }
-
-  private imageCount(guide: Guide): number {
-    let n: number = 0;
-    for (let i = 0; i < guide.media.length; i++) {
-      if (guide.media[i].kind === 'image') {
-        n++;
-      }
-    }
-    return n;
-  }
-
-  private videoCount(guide: Guide): number {
-    let n: number = 0;
-    for (let i = 0; i < guide.media.length; i++) {
-      if (guide.media[i].kind === 'video') {
-        n++;
-      }
-    }
-    return n;
-  }
-
+  /** 顶部页签按钮（选中态：黑色加粗 + 红色下划线） */
   @Builder
-  guideCard(guide: Guide) {
+  topTab(tab: number, label: string) {
+    Column({ space: 4 }) {
+      Text(label)
+        .fontSize(17)
+        .fontWeight(this.currentTab === tab ? FontWeight.Bold : FontWeight.Normal)
+        .fontColor(this.currentTab === tab ? '#111827' : COLOR_TEXT_TERTIARY)
+      // 选中态红色下划线指示条
+      Divider()
+        .width(18)
+        .strokeWidth(3)
+        .color(COLOR_DANGER)
+        .opacity(this.currentTab === tab ? 1 : 0)
+        .borderRadius(2)
+    }
+    .onClick(() => {
+      this.switchTab(tab);
+    })
+  }
+
+  /** 空态提示（推荐无数据 / 关注页未关注任何作者） */
+  @Builder
+  emptyState() {
     Column({ space: 8 }) {
-      if (guide.cover !== '') {
-        Image(fileUri.getUriFromPath(guide.cover))
-          .width('100%')
-          .height(150)
-          .borderRadius(10)
-          .objectFit(ImageFit.Cover)
-          .alt($r('app.media.startIcon'))
-      }
-      Text(guide.title)
-        .fontSize(16)
-        .fontWeight(FontWeight.Bold)
-        .fontColor('#111827')
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .width('100%')
-      if (guide.content !== '') {
-        Text(guide.content)
-          .fontSize(13)
-          .fontColor(COLOR_TEXT_SECONDARY)
-          .maxLines(3)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
-      }
-      Row({ space: 10 }) {
-        Text(guide.author)
-          .fontSize(11)
+      Text('这里还没有内容')
+        .fontSize(15)
+        .fontColor(COLOR_TEXT_SECONDARY)
+      if (this.currentTab === TAB_FOLLOW) {
+        Text('去「推荐」关注感兴趣的黄河旅友吧')
+          .fontSize(12)
           .fontColor(COLOR_TEXT_TERTIARY)
-        Text(formatTime(guide.updatedAt))
-          .fontSize(11)
-          .fontColor(COLOR_TEXT_TERTIARY)
-        if (this.imageCount(guide) > 0) {
-          Text(`📷 ${this.imageCount(guide)}`)
-            .fontSize(11)
-            .fontColor(COLOR_TEXT_TERTIARY)
-        }
-        if (this.videoCount(guide) > 0) {
-          Text(`🎬 ${this.videoCount(guide)}`)
-            .fontSize(11)
-            .fontColor(COLOR_TEXT_TERTIARY)
-        }
-        Blank()
-        Text('分享')
-          .fontSize(13)
-          .fontColor(COLOR_PRIMARY)
-          .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-          .onClick(() => {
-            this.shareGuide(guide);
-          })
-        Text('删除')
-          .fontSize(13)
-          .fontColor(COLOR_DANGER)
-          .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-          .onClick(() => {
-            this.confirmDelete(guide);
-          })
       }
-      .width('100%')
-      .alignItems(VerticalAlign.Center)
     }
     .width('100%')
-    .padding(14)
-    .backgroundColor('#F9FAFB')
-    .borderRadius(14)
-    .alignItems(HorizontalAlign.Start)
-    .onClick(() => {
-      this.viewGuide(guide.id);
-    })
+    .layoutWeight(1)
+    .justifyContent(FlexAlign.Center)
   }
 
   build() {
     Column() {
-      Row() {
-        Text('旅游攻略')
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#111827')
-          .layoutWeight(1)
-        Text('+ 写攻略')
-          .fontSize(13)
-          .fontColor('#FFFFFF')
-          .backgroundColor(COLOR_PRIMARY)
-          .borderRadius(999)
-          .padding({ left: 14, right: 14, top: 7, bottom: 7 })
-          .onClick(() => {
-            this.goEdit();
-          })
+      // ---------- 顶部：页签 + 发布按钮 ----------
+      Row({ space: 22 }) {
+        this.topTab(TAB_RECOMMEND, '推荐')
+        this.topTab(TAB_FOLLOW, '关注')
+        Blank()
+        // 右上角发布按钮（+ 号）
+        Stack() {
+          SymbolGlyph($r('sys.symbol.plus'))
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(['#FFFFFF'])
+        }
+        .width(32)
+        .height(32)
+        .borderRadius(16)
+        .backgroundColor('#111827')
+        .onClick(() => {
+          this.showPublishSheet();
+        })
       }
       .width('100%')
+      .alignItems(VerticalAlign.Center)
+      .padding({ left: 4, right: 4, bottom: 10 })
 
-      if (this.guides.length === 0) {
-        Column({ space: 8 }) {
-          Text(this.loaded ? '还没有攻略' : '加载中…')
-            .fontSize(15)
-            .fontColor(COLOR_TEXT_SECONDARY)
-          if (this.loaded) {
-            Text('点右上角「写攻略」，记录你的黄河之旅')
-              .fontSize(12)
-              .fontColor(COLOR_TEXT_TERTIARY)
-          }
-        }
-        .width('100%')
-        .layoutWeight(1)
-        .justifyContent(FlexAlign.Center)
+      // ---------- 信息流 ----------
+      if (this.feeds.length === 0) {
+        this.emptyState()
       } else {
-        List({ space: 14 }) {
-          ForEach(this.guides, (guide: Guide) => {
+        List({ space: 10 }) {
+          ForEach(this.feeds, (feed: GuideFeedItem, index: number) => {
             ListItem() {
-              this.guideCard(guide)
+              GuideFeedCard({
+                item: feed,
+                isActive: index === this.activeIndex
+              })
             }
-          }, (guide: Guide) => guide.id.toString())
+          }, (feed: GuideFeedItem) => feed.id.toString())
         }
         .width('100%')
         .layoutWeight(1)
-        .margin({ top: 14 })
+        // 抖音式上下滑：列表项滚动结束后与列表起始处对齐（逐条吸附切换）
+        .scrollSnapAlign(ScrollSnapAlign.START)
+        // 当前吸附项变化时更新激活索引（视频攻略据此播放/暂停）
+        .onScrollIndex((start: number, end: number) => {
+          this.activeIndex = start;
+        })
+        .cachedCount(1)
+        .edgeEffect(EdgeEffect.Spring)
         .scrollBar(BarState.Off)
+        .padding({ left: 12, right: 12, top: 4, bottom: 12 })
       }
     }
-    .padding({ left: 16, right: 16, top: 14, bottom: 16 })
     .width('100%')
     .height('100%')
+    .padding({ top: 6 })
     .backgroundColor(COLOR_UNSELECTED)
   }
 }

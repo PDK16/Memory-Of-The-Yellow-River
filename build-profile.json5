@@ -30,11 +30,11 @@
         "material": {
           "certpath": "C:\\Users\\s'j'x\\.ohos\\config\\default_Memory-Of-The-Yellow-River_8Tj-sWbOu1Sv8CWP3Dg6UB2wZ8i5rOcodrsOe6bUnis=.cer",
           "keyAlias": "debugKey",
-          "keyPassword": "0000001BCDBA2F9D102F3B17C1EA1B0A3C4DE54417283561628492CC873054D76F5E0ADBA84BD2EA865B3C",
+          "keyPassword": "0000001BF399A6DC1941146A12F6D90233662D9139BB99FBC28978073B7CADC9C3F80F9238F7E11D8E2B8A",
           "profile": "C:\\Users\\s'j'x\\.ohos\\config\\default_Memory-Of-The-Yellow-River_8Tj-sWbOu1Sv8CWP3Dg6UB2wZ8i5rOcodrsOe6bUnis=.p7b",
           "signAlg": "SHA256withECDSA",
           "storeFile": "C:\\Users\\s'j'x\\.ohos\\config\\default_Memory-Of-The-Yellow-River_8Tj-sWbOu1Sv8CWP3Dg6UB2wZ8i5rOcodrsOe6bUnis=.p12",
-          "storePassword": "0000001B50AF0BB7254CBD9B524AC0D36F571B42417BB50FA88A7C0ADA22DB00B7E9E7CDAD0224BAB8A587"
+          "storePassword": "0000001B481DE47A799A56C47F2DD5A55689CE6D2EF1471B2C4884F6D40EE5D1AEF914ABFB4FCF8E3C8C50"
         }
       }
     ],
