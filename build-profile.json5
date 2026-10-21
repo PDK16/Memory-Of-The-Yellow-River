@@ -28,13 +28,13 @@
         "name": "default",
         "type": "HarmonyOS",
         "material": {
-          "certpath": "C:\\Users\\s'j'x\\.ohos\\config\\default_Memory-Of-The-Yellow-River_8Tj-sWbOu1Sv8CWP3Dg6UB2wZ8i5rOcodrsOe6bUnis=.cer",
+          "certpath": "C:/Users/12425/.ohos/config/default_MemoryOfTheYellowRiver_N6oCxTbdevuSJRKmq8O1olk2FcOQfIX5Cwk7DZQVrGU=.cer",
           "keyAlias": "debugKey",
-          "keyPassword": "0000001BF399A6DC1941146A12F6D90233662D9139BB99FBC28978073B7CADC9C3F80F9238F7E11D8E2B8A",
-          "profile": "C:\\Users\\s'j'x\\.ohos\\config\\default_Memory-Of-The-Yellow-River_8Tj-sWbOu1Sv8CWP3Dg6UB2wZ8i5rOcodrsOe6bUnis=.p7b",
+          "keyPassword": "0000001BF6B8E536C1D6D91383698BAF970C8E81315267895E61FB11795E3F391428A98F10D6C5D490752F",
+          "profile": "C:/Users/12425/.ohos/config/default_MemoryOfTheYellowRiver_N6oCxTbdevuSJRKmq8O1olk2FcOQfIX5Cwk7DZQVrGU=.p7b",
           "signAlg": "SHA256withECDSA",
-          "storeFile": "C:\\Users\\s'j'x\\.ohos\\config\\default_Memory-Of-The-Yellow-River_8Tj-sWbOu1Sv8CWP3Dg6UB2wZ8i5rOcodrsOe6bUnis=.p12",
-          "storePassword": "0000001B481DE47A799A56C47F2DD5A55689CE6D2EF1471B2C4884F6D40EE5D1AEF914ABFB4FCF8E3C8C50"
+          "storeFile": "C:/Users/12425/.ohos/config/default_MemoryOfTheYellowRiver_N6oCxTbdevuSJRKmq8O1olk2FcOQfIX5Cwk7DZQVrGU=.p12",
+          "storePassword": "0000001B281544E20F418AE33128DB7473D581E54D4D3859A348A06A8DBDA104E962E8207632B98599B6E8"
         }
       }
     ],

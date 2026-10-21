@@ -45,6 +45,11 @@ export interface AiChatResult {
   reason: string;
 }
 
+export interface GuideModerationResult {
+  status: string; // 'pass' | 'block' | 'unavailable'
+  reason: string;
+}
+
 export interface PurchaseResult {
   outcome: string; // 'ok' | 'needLogin' | 'networkError'
   membership: MembershipInfo | null;
@@ -117,6 +122,11 @@ interface RecommendRaw {
 interface AiChatReplyRaw {
   reply?: string;
   engine?: string;
+}
+
+interface GuideModerationRaw {
+  passed?: boolean;
+  reason?: string;
 }
 
 interface SyncFavoriteRaw {
@@ -388,6 +398,44 @@ export class CloudBizService {
     } catch (error) {
       hilog.warn(0x0000, TAG, 'aiChat failed: %{public}s', JSON.stringify(error));
       return { ok: false, reply: '', reason: '网络异常，请稍后重试' };
+    } finally {
+      client.destroy();
+    }
+  }
+
+  /**
+   * 攻略发布前 AI 内容审核（POST /ai/moderate，MiMo 大模型）。
+   * 返回 'pass'（通过）/ 'block'（不合规或失实，reason 为具体原因）/
+   * 'unavailable'（服务不可达或 AI 未配置，调用方自行决定放行策略）。
+   */
+  async moderateGuide(title: string, content: string): Promise<GuideModerationResult> {
+    const client: http.HttpRequest = http.createHttp();
+    try {
+      const body: string = JSON.stringify({ title: title, content: content });
+      const resp: http.HttpResponse = await client.request(SERVER_BASE + '/ai/moderate', {
+        method: http.RequestMethod.POST,
+        header: { 'Content-Type': 'application/json' } as Record<string, string>,
+        extraData: body,
+        expectDataType: http.HttpDataType.STRING,
+        connectTimeout: 8000,
+        readTimeout: 45000
+      });
+      if (resp.responseCode !== 200) {
+        return { status: 'unavailable', reason: '' };
+      }
+      const raw: GuideModerationRaw = JSON.parse(resp.result as string) as GuideModerationRaw;
+      if (raw.passed === true) {
+        return { status: 'pass', reason: '' };
+      }
+      if (raw.passed === false) {
+        const reason: string =
+          typeof raw.reason === 'string' && raw.reason !== '' ? raw.reason : '内容不符合发布规范';
+        return { status: 'block', reason: reason };
+      }
+      return { status: 'unavailable', reason: '' };
+    } catch (error) {
+      hilog.warn(0x0000, TAG, 'moderateGuide failed: %{public}s', JSON.stringify(error));
+      return { status: 'unavailable', reason: '' };
     } finally {
       client.destroy();
     }

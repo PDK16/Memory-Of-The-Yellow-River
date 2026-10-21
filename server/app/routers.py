@@ -24,7 +24,8 @@ from recommend_service import RecommendService, RecommendUnavailable
 from schemas import (AiChatIn, AiChatOut, AnnouncementOut, AssetLatestOut,
                      ChatHistoryIn, ChatHistoryMessage, EmailBindIn,
                      EmailLoginIn, EmailRegisterIn, EmailSendIn,
-                     EmailSendOut, GENDERS, LoginIn, MembershipOut,
+                     EmailSendOut, GENDERS, GuideModerationIn,
+                     GuideModerationOut, LoginIn, MembershipOut,
                      PasswordChangeIn, PasswordResetIn, PasswordVerifyIn,
                      ProfileUpdate, PurchaseIn, RecommendIn, RecommendItem,
                      RecommendOut, RegisterIn, SiteVideoOut, SyncFavoritesIn,
@@ -424,6 +425,19 @@ def build_ai_router(service: AiChatService) -> APIRouter:
         except AiChatUnavailable as exc:
             raise HTTPException(status_code=503, detail=str(exc))
         return AiChatOut(reply=reply, engine='mimo')
+
+    @router.post('/moderate', response_model=GuideModerationOut)
+    def moderate(body: GuideModerationIn):
+        """攻略发布前 AI 审核：不合规/失实返回 passed=False 及原因，服务不可用返回 503。"""
+        try:
+            result = service.moderate(body.title, body.content)
+        except AiChatUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
+        return GuideModerationOut(
+            passed=result['passed'],
+            reason=result['reason'],
+            engine='mimo',
+        )
 
     return router
 

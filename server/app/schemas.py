@@ -98,6 +98,17 @@ class AiChatOut(BaseModel):
     engine: str
 
 
+class GuideModerationIn(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    content: str = Field(default='', max_length=5000)
+
+
+class GuideModerationOut(BaseModel):
+    passed: bool
+    reason: str
+    engine: str
+
+
 class TokenOut(BaseModel):
     token: str
     expires_at: datetime

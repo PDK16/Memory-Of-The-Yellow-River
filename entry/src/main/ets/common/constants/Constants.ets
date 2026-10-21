@@ -35,6 +35,7 @@ export const COLOR_DEMO: string = '#D97706';
 export const COLOR_PAGE_BG: string = '#FFFFFF';
 // 业务服务器基地址（cpolar 内网穿透公网地址，隧道名 yellowriver；
 // 免费版隧道地址在 cpolar 重启/到期后会变化，届时需同步更新此处）
-// 模拟器调试：10.0.2.2 为模拟器 NAT 网关（即宿主机）；真机/外网用 cpolar 地址
-export const SERVER_BASE: string = 'http://10.0.2.2';
+// 当前使用 cpolar 公网地址：真机（蜂窝/WiFi）与模拟器均可直接访问；
+// 若仅在模拟器调试，也可改为 'http://10.0.2.2:8000'（模拟器 NAT 网关指向宿主机）
+export const SERVER_BASE: string = 'http://1c747455.r5.cpolar.top';
 

@@ -16,7 +16,6 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { GuideFeedItem, GuideFeedKind } from '../model/GuideFeed';
 import { GuideFeedStore } from '../services/GuideFeedStore';
-import { RouteUtil } from '../common/utils/RouteUtil';
 import { formatRelativeTime } from '../common/utils/TimeUtil';
 import {
   COLOR_DANGER,
@@ -145,7 +144,7 @@ export struct GuideFeedCard {
         .textAlign(TextAlign.Center)
         .backgroundColor(this.item.avatarColor)
       Column({ space: 2 }) {
-        Row({ space: 6 }) {
+        Row({ space: 5 }) {
           Text(this.item.authorName)
             .fontSize(14)
             .fontWeight(FontWeight.Medium)
@@ -153,14 +152,14 @@ export struct GuideFeedCard {
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           // 官方内容徽标（遗迹官方导览视频）
-          if (this.item.isOfficial) {
+          if (this.item.official) {
             Text('官方')
               .fontSize(9)
               .fontWeight(FontWeight.Medium)
               .fontColor('#FFFFFF')
-              .padding({ left: 5, right: 5, top: 1, bottom: 1 })
-              .borderRadius(4)
               .backgroundColor(COLOR_DANGER)
+              .borderRadius(3)
+              .padding({ left: 4, right: 4, top: 1, bottom: 1 })
           }
         }
         .alignItems(VerticalAlign.Center)
@@ -231,25 +230,6 @@ export struct GuideFeedCard {
         .width('100%')
         .maxLines(4)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
-      // 官方导览视频：提供对应遗迹详情页入口
-      if (this.item.isOfficial && this.item.siteId > 0) {
-        Row({ space: 4 }) {
-          Text(`查看「${this.item.title.replace(' · 官方导览', '')}」遗迹详情`)
-            .fontSize(12)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(COLOR_DANGER)
-          SymbolGlyph($r('sys.symbol.chevron_right'))
-            .fontSize(12)
-            .fontColor([COLOR_DANGER])
-        }
-        .alignItems(VerticalAlign.Center)
-        .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-        .borderRadius(999)
-        .backgroundColor('#FEF2F2')
-        .onClick(() => {
-          RouteUtil.goSiteDetail(this.item.siteId);
-        })
-      }
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
