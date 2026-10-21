@@ -68,6 +68,10 @@ export class GuideFeedItem {
   favoriteCount: number;
   /** 评论列表（评论数 = comments.length） */
   comments: GuideFeedComment[];
+  /** 是否为官方内容（遗迹官方导览视频，作者名旁展示"官方"徽标） */
+  isOfficial: boolean;
+  /** 关联遗迹 id（官方导览视频对应 sites 表 id；普通攻略为 -1） */
+  siteId: number;
 
   constructor(options: GuideFeedItemOptions) {
     this.id = options.id;
@@ -86,6 +90,8 @@ export class GuideFeedItem {
     this.favorited = options.favorited;
     this.favoriteCount = options.favoriteCount;
     this.comments = options.comments;
+    this.isOfficial = options.isOfficial;
+    this.siteId = options.siteId;
   }
 }
 
@@ -107,6 +113,8 @@ export interface GuideFeedItemOptions {
   favorited: boolean;
   favoriteCount: number;
   comments: GuideFeedComment[];
+  isOfficial: boolean;
+  siteId: number;
 }
 
 /** 信息流数据变更事件 ID（发布页发布成功后广播，攻略 Tab 订阅后刷新列表） */

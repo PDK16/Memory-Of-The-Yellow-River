@@ -20,3 +20,4 @@ server/db/.env
 **/__pycache__/
 **/.pytest_cache/
 build-profile.json5
+server/static/assets/site_videos/

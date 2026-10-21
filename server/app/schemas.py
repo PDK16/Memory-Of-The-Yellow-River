@@ -110,6 +110,15 @@ class AnnouncementOut(BaseModel):
     publish_at: datetime
 
 
+class SiteVideoOut(BaseModel):
+    """遗迹官方导览视频（攻略 Tab 置顶官方内容）。"""
+    site_id: int
+    name: str
+    title: str
+    description: str
+    video_url: str
+
+
 class VipPlanOut(BaseModel):
     id: int
     name: str

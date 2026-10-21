@@ -23,8 +23,8 @@ from database import User, create_session_factory
 from recommend_service import RecommendService, SiteCorpus
 from routers import (build_ai_router, build_announcements_router,
                      build_assets_router, build_auth_router,
-                     build_recommend_router, build_sync_router,
-                     build_vip_router)
+                     build_recommend_router, build_site_videos_router,
+                     build_sync_router, build_vip_router)
 from security import SENTINEL_HASH, hash_password
 
 logging.basicConfig(level=logging.INFO)
@@ -80,6 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(build_auth_router(settings, factory))
     app.include_router(build_announcements_router(factory))
+    app.include_router(build_site_videos_router(factory))
     app.include_router(build_vip_router(settings, factory))
     app.include_router(build_assets_router(settings, factory))
     app.include_router(build_recommend_router(recommend_service))

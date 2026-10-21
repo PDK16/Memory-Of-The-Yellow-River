@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from ai_chat_service import AiChatService, AiChatUnavailable
 from config import Settings, absolute_asset_url
-from database import (Announcement, AssetManifest, EmailCode, User,
+from database import (Announcement, AssetManifest, EmailCode, SiteVideo, User,
                       UserChatMessage, UserFavorite, UserMembership,
                       UserNotificationDelete, UserSiteTag, UserTag, UserTheme,
                       VipPlan, get_db)
@@ -27,7 +27,7 @@ from schemas import (AiChatIn, AiChatOut, AnnouncementOut, AssetLatestOut,
                      EmailSendOut, GENDERS, LoginIn, MembershipOut,
                      PasswordChangeIn, PasswordResetIn, PasswordVerifyIn,
                      ProfileUpdate, PurchaseIn, RecommendIn, RecommendItem,
-                     RecommendOut, RegisterIn, SyncFavoritesIn,
+                     RecommendOut, RegisterIn, SiteVideoOut, SyncFavoritesIn,
                      SyncNotificationDeletesIn, SyncThemesIn, TokenOut,
                      UploadSignIn, UploadSignOut, UserOut, UsernameChangeIn,
                      VipPlanOut)
@@ -288,6 +288,21 @@ def build_announcements_router(factory: sessionmaker) -> APIRouter:
         ).scalars().all()
         return [AnnouncementOut(id=r.id, title=r.title, content=r.content,
                                 publish_at=r.publish_at) for r in rows]
+
+    return router
+
+
+def build_site_videos_router(factory: sessionmaker) -> APIRouter:
+    """遗迹官方导览视频：GET /sites/videos（免鉴权，App 攻略 Tab 拉取后置顶展示）。"""
+    router = APIRouter(prefix='/sites', tags=['sites'])
+    get_db_dep = _db_dependency(factory)
+
+    @router.get('/videos', response_model=list)
+    def list_site_videos(db: Session = Depends(get_db_dep)):
+        rows = db.execute(select(SiteVideo).order_by(SiteVideo.sort)).scalars().all()
+        return [SiteVideoOut(site_id=r.site_id, name=r.name, title=r.title,
+                             description=r.description,
+                             video_url=r.video_url) for r in rows]
 
     return router
 

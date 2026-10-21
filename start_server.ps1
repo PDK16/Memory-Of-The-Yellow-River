@@ -15,7 +15,7 @@ if (-not $isAdmin) {
     exit
 }
 
-$Root = 'D:\MemoryOfTheYellowRiver'
+$Root = Split-Path -Parent $PSScriptRoot
 $ConstantsFile = "$Root\entry\src\main\ets\common\constants\Constants.ets"
 
 # --- 1. MySQL80 ---
@@ -38,7 +38,7 @@ if ($null -eq $uvicornRunning) {
     Write-Host '[2/3] 正在启动 FastAPI 服务器 (端口 8000) ...' -ForegroundColor Cyan
     $outLog = "$env:TEMP\hhjy_server_out.log"
     $errLog = "$env:TEMP\hhjy_server_err.log"
-    Start-Process -FilePath "$Root\server\app\.venv\Scripts\python.exe" `
+    Start-Process -FilePath "$Root\server\.venv\Scripts\python.exe" `
         -ArgumentList '-m', 'uvicorn', 'main:app', '--host', '0.0.0.0', '--port', '8000' `
         -WorkingDirectory "$Root\server\app" `
         -WindowStyle Hidden `

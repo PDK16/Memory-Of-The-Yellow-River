@@ -86,6 +86,24 @@ class AssetManifest(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 
+class SiteVideo(Base):
+    """遗迹官方导览视频（攻略 Tab 置顶的官方内容）。
+
+    video_url 为 OSS 完整 https 地址或本地静态相对路径（assets/site_videos/x.mp4）。
+    """
+    __tablename__ = 'site_videos'
+
+    id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
+    site_id: Mapped[int] = mapped_column(Integer, unique=True)
+    name: Mapped[str] = mapped_column(String(64))
+    title: Mapped[str] = mapped_column(String(128))
+    description: Mapped[str] = mapped_column(Text)
+    video_url: Mapped[str] = mapped_column(String(512))
+    size_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
 class UserFavorite(Base):
     """用户收藏的遗址（云端，按账号隔离，记录级 LWW 同步，支持删除墓碑）。"""
     __tablename__ = 'user_favorites'

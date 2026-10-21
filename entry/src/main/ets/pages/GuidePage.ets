@@ -45,6 +45,9 @@ export struct GuidePage {
 
   aboutToAppear(): void {
     this.reloadFeeds();
+    // 从业务服务器拉取遗迹官方导览视频（异步，成功后经 EVENT_FEED_CHANGED 事件刷新列表；
+    // 服务器不可达时静默跳过，仅展示本地模拟流）
+    this.store.loadOfficialVideos();
     const event: emitter.InnerEvent = { eventId: EVENT_FEED_CHANGED };
     emitter.on(event, this.onFeedChanged);
   }

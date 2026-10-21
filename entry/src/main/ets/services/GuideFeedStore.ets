@@ -7,6 +7,9 @@
  * 后续接入后端时仅需把方法内部实现替换为 HTTP 请求，上层页面无需改动。
  */
 import { emitter } from '@kit.BasicServicesKit';
+import { http } from '@kit.NetworkKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { SERVER_BASE } from '../common/constants/Constants';
 import {
   EVENT_FEED_CHANGED,
   GuideFeedComment,
@@ -32,6 +35,23 @@ export const MOCK_ALBUM_VIDEOS: MockAlbumVideo[] = [
   { name: '示例视频 · 湿地飞鸟', url: 'https://storage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4', durationText: '10:53' }
 ];
 
+const TAG = 'GuideFeedStore';
+
+/** 官方导览视频条目 id 基数（siteId 1..35 -> id 900001..900035，与用户发布内容隔离） */
+const OFFICIAL_ID_BASE: number = 900000;
+/** 官方内容作者展示名与头像底色 */
+const OFFICIAL_AUTHOR_NAME: string = '黄河记忆官方';
+const OFFICIAL_AUTHOR_COLOR: string = '#B45309';
+
+/** 服务器 /sites/videos 接口返回体（原始 snake_case 结构） */
+interface SiteVideoRaw {
+  site_id?: number;
+  name?: string;
+  title?: string;
+  description?: string;
+  video_url?: string;
+}
+
 export class GuideFeedStore {
   private static instance: GuideFeedStore | undefined = undefined;
 
@@ -39,6 +59,8 @@ export class GuideFeedStore {
   private items: GuideFeedItem[] = [];
   /** 新评论自增 id */
   private nextCommentId: number = 1000;
+  /** 官方导览视频是否已从服务器加载过（会话内只拉一次） */
+  private officialLoaded: boolean = false;
 
   /** 单例入口 */
   public static getInstance(): GuideFeedStore {
@@ -88,7 +110,9 @@ export class GuideFeedStore {
             content: '请教下航拍报备流程麻烦吗？',
             createTime: now - 40 * minute
           }
-        ]
+        ],
+        isOfficial: false,
+        siteId: -1
       },
       {
         id: 2,
@@ -128,7 +152,9 @@ export class GuideFeedStore {
             content: '已收藏，下个月走一趟。',
             createTime: now - 1 * hour
           }
-        ]
+        ],
+        isOfficial: false,
+        siteId: -1
       },
       {
         id: 3,
@@ -154,7 +180,9 @@ export class GuideFeedStore {
             content: '蹲一个机位坐标！',
             createTime: now - 6 * hour
           }
-        ]
+        ],
+        isOfficial: false,
+        siteId: -1
       },
       {
         id: 4,
@@ -172,7 +200,9 @@ export class GuideFeedStore {
         likeCount: 156,
         favorited: false,
         favoriteCount: 48,
-        comments: []
+        comments: [],
+        isOfficial: false,
+        siteId: -1
       },
       {
         id: 5,
@@ -198,7 +228,9 @@ export class GuideFeedStore {
             content: '超然楼亮灯瞬间确实出片。',
             createTime: now - 1 * day
           }
-        ]
+        ],
+        isOfficial: false,
+        siteId: -1
       },
       {
         id: 6,
@@ -216,7 +248,9 @@ export class GuideFeedStore {
         likeCount: 512,
         favorited: false,
         favoriteCount: 133,
-        comments: []
+        comments: [],
+        isOfficial: false,
+        siteId: -1
       }
     ];
 
@@ -295,7 +329,9 @@ export class GuideFeedStore {
       likeCount: 0,
       favorited: false,
       favoriteCount: 0,
-      comments: []
+      comments: [],
+      isOfficial: false,
+      siteId: -1
     };
     this.items.unshift(new GuideFeedItem(options));
     this.notifyChanged();
@@ -319,10 +355,86 @@ export class GuideFeedStore {
       likeCount: 0,
       favorited: false,
       favoriteCount: 0,
-      comments: []
+      comments: [],
+      isOfficial: false,
+      siteId: -1
     };
     this.items.unshift(new GuideFeedItem(options));
     this.notifyChanged();
+  }
+
+  /**
+   * 从业务服务器拉取遗迹官方导览视频，转换为官方条目置顶插入信息流。
+   *
+   * 服务器不可达 / 接口未就绪时静默跳过（保持现有本地模拟流不变）；
+   * 加载成功后广播 EVENT_FEED_CHANGED，攻略 Tab 收到后重新拉取列表。
+   * videoUrl 兼容两种形态：OSS 完整 https 地址直接使用；
+   * 相对路径（assets/site_videos/x.mp4）按 SERVER_BASE 拼接。
+   */
+  public async loadOfficialVideos(): Promise<void> {
+    if (this.officialLoaded) {
+      return;
+    }
+    const client: http.HttpRequest = http.createHttp();
+    try {
+      const options: http.HttpRequestOptions = {
+        method: http.RequestMethod.GET,
+        expectDataType: http.HttpDataType.STRING,
+        connectTimeout: 5000,
+        readTimeout: 8000
+      };
+      const resp: http.HttpResponse = await client.request(SERVER_BASE + '/sites/videos', options);
+      if (resp.responseCode !== 200) {
+        hilog.warn(0x0000, TAG, 'official videos unavailable, code: %{public}d', resp.responseCode);
+        return;
+      }
+      const parsed: SiteVideoRaw[] = JSON.parse(resp.result as string) as SiteVideoRaw[];
+      const officialItems: GuideFeedItem[] = [];
+      for (let i = 0; i < parsed.length; i++) {
+        const raw: SiteVideoRaw = parsed[i];
+        if (typeof raw.site_id !== 'number' || typeof raw.video_url !== 'string' ||
+          raw.video_url === '') {
+          continue;
+        }
+        const videoUrl: string = raw.video_url.startsWith('http')
+          ? raw.video_url
+          : SERVER_BASE + '/' + raw.video_url.replace(/^\//, '');
+        const itemOptions: GuideFeedItemOptions = {
+          id: OFFICIAL_ID_BASE + raw.site_id,
+          kind: GuideFeedKind.VIDEO,
+          authorId: -1,
+          authorName: OFFICIAL_AUTHOR_NAME,
+          avatarColor: OFFICIAL_AUTHOR_COLOR,
+          authorFollowed: false,
+          publishTime: Date.now(),
+          title: typeof raw.title === 'string' && raw.title !== '' ? raw.title : '官方导览',
+          content: typeof raw.description === 'string' ? raw.description : '',
+          images: [],
+          videoUrl: videoUrl,
+          liked: false,
+          likeCount: 0,
+          favorited: false,
+          favoriteCount: 0,
+          comments: [],
+          isOfficial: true,
+          siteId: raw.site_id
+        };
+        officialItems.push(new GuideFeedItem(itemOptions));
+      }
+      if (officialItems.length === 0) {
+        return;
+      }
+      // 移除上一轮官方条目（若有），把最新官方视频整体置顶
+      this.items = this.items.filter((item: GuideFeedItem): boolean => item.id < OFFICIAL_ID_BASE);
+      this.items = officialItems.concat(this.items);
+      this.officialLoaded = true;
+      this.notifyChanged();
+      hilog.info(0x0000, TAG, 'official videos loaded: %{public}d', officialItems.length);
+    } catch (error) {
+      hilog.warn(0x0000, TAG, 'loadOfficialVideos failed: %{public}s', JSON.stringify(error));
+    } finally {
+      client.destroy();
+    }
   }
 
   /** 生成自增条目 id */
