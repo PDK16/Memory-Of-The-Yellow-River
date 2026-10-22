@@ -1,14 +1,17 @@
-"""AI 对话服务：基于 MiMo（OpenAI 兼容接口）的遗址问答助手。
+"""AI 对话服务：基于 MiMo（OpenAI 兼容接口）+ RAG 的遗址问答助手。
 
-将 35 处遗址的资料作为系统提示词上下文，结合用户多轮对话历史，
-由大模型回答与遗址相关的问题。通过 LangChain（langchain_openai）
-调用 MiMo，与推荐服务共用同一套 OpenAI 兼容配置。
+每次问答先由 SiteKnowledgeBase（BM25）从 35 处遗址的全文资料中检索出
+与问题最相关的若干份文档，作为唯一事实依据注入系统提示词，再结合用户
+多轮对话历史由大模型生成回答。生成采用低温度，并要求模型"仅依据检索
+资料作答、资料未提及须明说、事实信息与资料完全一致"，回答末尾追加
+实际引用的遗址来源，确保遗址问题的回答与 App 收录事实相符。
 """
 
 import json
 import logging
 import re
 
+from rag_service import DEFAULT_TOP_K, SiteKnowledgeBase, build_evidence, cited_sites
 from recommend_service import SiteCorpus
 
 logger = logging.getLogger('hhjy.ai_chat')
@@ -16,6 +19,7 @@ logger = logging.getLogger('hhjy.ai_chat')
 MAX_HISTORY = 20
 MAX_CONTENT_CHARS = 2000
 MAX_REPLY_CHARS = 4000
+MAX_QUERY_CHARS = 400
 MAX_MODERATION_TITLE_CHARS = 100
 MAX_MODERATION_CONTENT_CHARS = 5000
 
@@ -43,15 +47,16 @@ MODERATION_PROMPT_TEMPLATE = """你是「黄河记忆」App 的攻略发布审�
 {{"pass": false, "reason": "不通过的具体原因，不超过 80 字"}}
 """
 
-SYSTEM_TEMPLATE = """你是「黄河记忆」App 的 AI 遗址讲解助手。App 收录了以下 {total} 处黄河流域遗址：
+SYSTEM_RAG_TEMPLATE = """你是「黄河记忆」App 的 AI 遗址讲解助手。以下是知识库检索出的、与用户问题最相关的遗址资料：
 
-{corpus}
+{evidence}
 
-请遵守：
-1. 优先依据上面清单中的遗址资料回答；清单之外的遗址可结合常识简要回答，但需说明该遗址不在 App 收录范围内。
-2. 用简体中文回答，简洁准确，必要时可分点，单次回复一般不超过 300 字。
-3. 与遗址无关的问题（如写代码、纯闲聊），礼貌地把话题引回黄河流域遗址与历史文化。
-4. 涉及遗址时可介绍它的年代、类型、所在城市与参观价值。
+回答规则（必须严格遵守）：
+1. 关于遗址的问题，只能依据上面的检索资料回答；资料中未提及的信息要明确说明"资料中未提及"，严禁编造、猜测或补充资料之外的"史实"。
+2. 涉及遗址的年代、朝代、文化类型、所在地点、考古发现、重大事件等事实信息，必须与资料原文完全一致，不得改写或张冠李戴。
+3. 用户若询问上面资料中没有的遗址，说明该遗址不在 App 收录范围（App 收录了黄河流域 35 处遗址），可据常识极简要地说明，并提醒以权威资料为准。
+4. 用简体中文回答，简洁准确，必要时可分点，单次回复一般不超过 300 字。
+5. 与遗址无关的问题（如写代码、纯闲聊），礼貌地把话题引回黄河流域遗址与历史文化。
 """
 
 
@@ -60,24 +65,17 @@ class AiChatUnavailable(Exception):
 
 
 class AiChatService:
-    def __init__(self, corpus: SiteCorpus, base_url: str, api_key: str, model: str):
+    def __init__(self, corpus: SiteCorpus, base_url: str, api_key: str, model: str,
+                 knowledge_base: SiteKnowledgeBase | None = None):
         self.corpus = corpus
         self.base_url = base_url
         self.api_key = api_key
         self.model = model
-        self._system_prompt: str | None = None
+        self.kb = knowledge_base if knowledge_base is not None else SiteKnowledgeBase(corpus)
 
     @property
     def available(self) -> bool:
-        return bool(self.base_url and self.api_key and self.model)
-
-    def system_prompt(self) -> str:
-        if self._system_prompt is None:
-            self._system_prompt = SYSTEM_TEMPLATE.format(
-                total=len(self.corpus.by_id),
-                corpus=self.corpus.corpus_digest(),
-            )
-        return self._system_prompt
+        return bool(self.base_url and self.api_key and self.model and self.kb.docs)
 
     def _llm(self, temperature: float = 0.6, timeout: int = 60):
         # 懒加载：服务器核心逻辑不依赖 langchain 安装与否
@@ -91,12 +89,30 @@ class AiChatService:
             timeout=timeout,
         ), SystemMessage, HumanMessage, AIMessage
 
+    @staticmethod
+    def _retrieval_query(history: list) -> str:
+        """检索查询：以最近几轮消息拼接（含上一轮回答），用于解析"它/这个遗址"等指代。"""
+        parts: list = []
+        total = 0
+        for turn in reversed(history[-3:]):
+            content = str(turn.get('content', ''))[:150].strip()
+            if not content:
+                continue
+            parts.append(content)
+            total += len(content)
+            if total >= MAX_QUERY_CHARS:
+                break
+        return ' '.join(reversed(parts))[:MAX_QUERY_CHARS]
+
     def chat(self, history: list) -> str:
-        """history: [{'role': 'user'|'assistant', 'content': str}, ...]"""
+        """RAG 问答：检索相关遗址资料 → 注入提示词 → 低温度生成 → 追加来源。"""
         if not self.available:
             raise AiChatUnavailable('MiMo API not configured')
-        llm, SystemMessage, HumanMessage, AIMessage = self._llm()
-        messages = [SystemMessage(content=self.system_prompt())]
+        query = self._retrieval_query(history)
+        hits = self.kb.search(query, top_k=DEFAULT_TOP_K)
+        system_prompt = SYSTEM_RAG_TEMPLATE.format(evidence=build_evidence(hits))
+        llm, SystemMessage, HumanMessage, AIMessage = self._llm(temperature=0.2, timeout=60)
+        messages = [SystemMessage(content=system_prompt)]
         has_user = False
         for turn in history[-MAX_HISTORY:]:
             content = str(turn.get('content', ''))[:MAX_CONTENT_CHARS].strip()
@@ -118,6 +134,9 @@ class AiChatService:
         reply = CITATION_RE.sub('', reply).strip()
         if not reply:
             raise AiChatUnavailable('llm returned empty reply')
+        sources = cited_sites(reply, hits)
+        if sources:
+            reply = reply.rstrip() + f"\n\n—— 来源：{'、'.join(sources)}（App 收录遗址资料）"
         return reply[:MAX_REPLY_CHARS]
 
     def moderate(self, title: str, content: str) -> dict:

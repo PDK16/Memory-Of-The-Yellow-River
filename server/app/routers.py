@@ -424,7 +424,7 @@ def build_ai_router(service: AiChatService) -> APIRouter:
             reply = service.chat(history)
         except AiChatUnavailable as exc:
             raise HTTPException(status_code=503, detail=str(exc))
-        return AiChatOut(reply=reply, engine='mimo')
+        return AiChatOut(reply=reply, engine='mimo-rag')
 
     @router.post('/moderate', response_model=GuideModerationOut)
     def moderate(body: GuideModerationIn):

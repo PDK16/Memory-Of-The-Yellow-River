@@ -25,6 +25,7 @@ class Settings:
     mimo_api_key: str
     mimo_model: str
     sites_seed_path: Path
+    knowledge_base_url: str
     auto_create_tables: bool
     oss_key_id: str
     oss_key_secret: str
@@ -50,6 +51,10 @@ def load_settings() -> Settings:
         mimo_api_key=os.environ.get('MIMO_API_KEY', ''),
         mimo_model=os.environ.get('MIMO_MODEL', ''),
         sites_seed_path=Path(os.environ.get('SITES_SEED_PATH', str(DEFAULT_SITES_SEED))),
+        knowledge_base_url=os.environ.get(
+            'KNOWLEDGE_BASE_URL',
+            'https://memory-of-the-yellow-river.oss-cn-beijing.aliyuncs.com'
+            '/app/knowledge/sites_seed.json'),
         auto_create_tables=os.environ.get('AUTO_CREATE_TABLES', '').lower() == 'true',
         oss_key_id=os.environ.get('OSS_ACCESS_KEY_ID', ''),
         oss_key_secret=os.environ.get('OSS_ACCESS_KEY_SECRET', ''),

@@ -34,6 +34,7 @@ def make_settings(**overrides) -> Settings:
         mimo_api_key='',
         mimo_model='',
         sites_seed_path=SITES_SEED,
+        knowledge_base_url='',  # 测试环境不拉取云端知识库，直接用随包种子
         auto_create_tables=True,
         oss_key_id='',
         oss_key_secret='',

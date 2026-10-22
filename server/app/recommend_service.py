@@ -16,18 +16,64 @@ from pathlib import Path
 logger = logging.getLogger('hhjy.recommend')
 
 MAX_CORPUS_CHARS = 12000
+KNOWLEDGE_FETCH_TIMEOUT = 10
 
 
 class RecommendUnavailable(Exception):
     pass
 
 
-class SiteCorpus:
-    def __init__(self, seed_path: Path):
+def load_site_corpus(knowledge_base_url: str, cache_path: Path, local_path: Path) -> 'SiteCorpus':
+    """加载遗址语料（RAG 知识库）：云端 OSS 优先 -> 本地缓存 -> 随包种子 三级回退。
+
+    云端拉取成功后写缓存，之后即使 OSS 不可达，其他设备/下次启动仍可用
+    最近一次的云端知识库。
+    """
+    if knowledge_base_url:
         try:
-            raw = json.loads(seed_path.read_text(encoding='utf-8'))
-        except (OSError, ValueError) as exc:
-            raise RecommendUnavailable(f'cannot load sites seed: {exc}') from exc
+            import urllib.request
+            req = urllib.request.Request(knowledge_base_url,
+                                         headers={'User-Agent': 'hhjy-server/1.0'})
+            with urllib.request.urlopen(req, timeout=KNOWLEDGE_FETCH_TIMEOUT) as resp:
+                raw = json.loads(resp.read().decode('utf-8'))
+            if isinstance(raw, list) and raw:
+                cache_path.parent.mkdir(parents=True, exist_ok=True)
+                cache_path.write_text(json.dumps(raw, ensure_ascii=False),
+                                      encoding='utf-8')
+                logger.info('knowledge base loaded from cloud: %s (%d sites)',
+                            knowledge_base_url, len(raw))
+                return SiteCorpus(raw)
+            logger.warning('cloud knowledge base is not a non-empty list: %s',
+                           knowledge_base_url)
+        except Exception as exc:
+            logger.warning('cloud knowledge base unavailable (%s), trying cache',
+                           exc)
+        if cache_path.is_file():
+            try:
+                raw = json.loads(cache_path.read_text(encoding='utf-8'))
+                if isinstance(raw, list) and raw:
+                    logger.info('knowledge base loaded from local cache: %s (%d sites)',
+                                cache_path, len(raw))
+                    return SiteCorpus(raw)
+                logger.warning('knowledge cache is not a non-empty list: %s',
+                               cache_path)
+            except (OSError, ValueError) as exc:
+                logger.warning('knowledge cache unreadable: %s', exc)
+    return SiteCorpus(local_path)
+
+
+class SiteCorpus:
+    def __init__(self, seed):
+        """seed: 随包种子路径（Path/str）或云端拉取的遗址记录列表。"""
+        if isinstance(seed, (str, Path)):
+            try:
+                raw = json.loads(Path(seed).read_text(encoding='utf-8'))
+            except (OSError, ValueError) as exc:
+                raise RecommendUnavailable(f'cannot load sites seed: {exc}') from exc
+        else:
+            raw = seed
+        if not isinstance(raw, list):
+            raise RecommendUnavailable('sites seed is not a list')
         self.sites = []
         for idx, s in enumerate(raw, start=1):
             try:
@@ -38,10 +84,17 @@ class SiteCorpus:
                     'type': str(s.get('type', '')),
                     'city': str(s.get('city', '')),
                     'intro': str(s.get('intro', ''))[:160],
+                    # RAG 全文资料（AI 问答检索用，不截断）
+                    'intro_full': str(s.get('intro', '')),
+                    'archaeology': str(s.get('archaeology', '')),
+                    'events': str(s.get('events', '')),
+                    'tourism': str(s.get('tourism', '')),
                 })
             except (TypeError, AttributeError):
                 continue
         self.by_id = {s['site_id']: s for s in self.sites}
+        if not self.by_id:
+            raise RecommendUnavailable('sites seed is empty or malformed')
 
     def describe(self, site_id: int) -> str:
         s = self.by_id.get(site_id)
