@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
-  "updatedAt": "2026-10-06",
-  "summary": "35 处遗址照片与基础数据的来源一览",
+  "version": "1.1.0",
+  "updatedAt": "2026-10-22",
+  "summary": "35 处遗址照片、基础数据、AI 问答知识与攻略视频的来源一览",
   "sections": [
     {
       "id": "base",
@@ -112,7 +112,40 @@
           "note": "遗址现状照及转载《河南省濮阳市铁丘遗址2014年发掘简报》位置图、地层剖面图"
         }
       ]
+    },
+    {
+      "id": "ai",
+      "title": "AI 问答知识来源",
+      "items": [
+        {
+          "name": "遗址知识库（RAG 检索语料）",
+          "kind": "项目整理",
+          "host": "memory-of-the-yellow-river.oss-cn-beijing.aliyuncs.com/app/knowledge/sites_seed.json",
+          "scope": "35 处遗址全文资料：简介 / 考古发现 / 大事记 / 文旅信息",
+          "note": "AI 问答前经 BM25 检索注入大模型上下文，回答末尾附遗址来源标注；知识库托管于阿里云 OSS，服务端启动时云端拉取并本地缓存兜底"
+        },
+        {
+          "name": "MiMo 大模型（小米）",
+          "kind": "大模型服务",
+          "host": "api.xiaomimimo.com",
+          "scope": "AI 问答生成 / 攻略发布审核 / 智能推荐",
+          "note": "OpenAI 兼容接口；问答采用 RAG + 低温生成，仅依据知识库检索资料作答，确保与收录事实相符"
+        }
+      ]
+    },
+    {
+      "id": "guide",
+      "title": "攻略视频来源",
+      "items": [
+        {
+          "name": "抖音",
+          "kind": "视频来源",
+          "host": "douyin.com",
+          "scope": "「攻略」页遗迹官方导览视频（35 处）",
+          "note": "视频素材取自抖音平台相关遗迹介绍视频，处理后存于阿里云 OSS 由应用播放，版权归原作者所有，仅用于非商业学习演示"
+        }
+      ]
     }
   ],
-  "statement": "遗址照片版权归各来源网站所有，仅用于非商业赛事学习演示（合理使用）；基础数据以 CC BY 4.0 / MIT 整理。完整图片 URL 清单见项目 scripts/site-image-urls.json。"
+  "statement": "遗址照片与攻略视频版权归各来源平台所有，仅用于非商业赛事学习演示（合理使用）；基础数据以 CC BY 4.0 / MIT 整理。完整图片 URL 清单见项目 scripts/site-image-urls.json。"
 }
