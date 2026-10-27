@@ -14,15 +14,15 @@ const TAG = 'AiChatPage';
 
 const PREF_STORE = 'ai_chat_history';
 const PREF_KEY = 'messages';
-const PAGE_SIZE = 20;     // 首次/每次下拉加载的条数
-const MAX_SAVED = 200;    // 本地最多保留的对话条数
+const PAGE_SIZE = 20;
+const MAX_SAVED = 200;
 
 const WELCOME: string = '你好！我是豫河文脉 AI 遗址助手，熟悉 App 收录的 35 处黄河流域遗址。可以问我：\n· 仰韶村遗址为什么重要？\n· 哪些遗址适合亲子研学？\n· 隋唐洛阳城遗址该怎么逛？';
 
 interface ChatBubble {
-  role: string;      // 'user' | 'assistant'
+  role: string;
   content: string;
-  welcome: boolean;  // 欢迎语：不入库、不发送给模型
+  welcome: boolean;
 }
 
 interface ChatBubbleRaw {
@@ -38,8 +38,8 @@ struct AiChatPage {
   @State sending: boolean = false;
   @State refreshing: boolean = false;
   @State olderRemaining: number = 0;
-  private allBubbles: ChatBubble[] = [];  // 完整历史（内存）
-  private shownCount: number = 0;         // 当前展示的条数（从最新往回数）
+  private allBubbles: ChatBubble[] = [];
+  private shownCount: number = 0;
   private cloudSvc: CloudBizService = new CloudBizService();
   private scroller: Scroller = new Scroller();
 
@@ -48,7 +48,6 @@ struct AiChatPage {
     this.syncFromCloud();
   }
 
-  /** 已登录时拉取云端对话历史（多设备共享）；云端比本地新则覆盖本地缓存。 */
   private async syncFromCloud(): Promise<void> {
     try {
       const cloudMsgs: AiChatMessage[] | undefined =
@@ -65,7 +64,6 @@ struct AiChatPage {
         this.applyPaging(true);
         this.saveHistory();
       } else if (this.allBubbles.length > 0) {
-        // 本地比云端新（如首次登录迁移），把本地上传到云端
         this.uploadCloudChat();
       }
     } catch (error) {
@@ -74,7 +72,6 @@ struct AiChatPage {
     }
   }
 
-  /** 将当前完整对话上传云端（已登录时），本地最多 200 条。 */
   private uploadCloudChat(): void {
     const start: number = Math.max(0, this.allBubbles.length - MAX_SAVED);
     const messages: AiChatMessage[] = [];
@@ -84,7 +81,6 @@ struct AiChatPage {
     CloudSyncService.pushChatHistory(getContext(this), messages);
   }
 
-  // ===== 历史对话持久化 =====
 
   private async loadHistory(): Promise<void> {
     try {
@@ -129,7 +125,6 @@ struct AiChatPage {
     }
   }
 
-  /** 根据 allBubbles / shownCount 计算当前展示窗口 */
   private applyPaging(scrollBottom: boolean): void {
     if (this.allBubbles.length === 0) {
       this.bubbles = [{ role: 'assistant', content: WELCOME, welcome: true }];
@@ -147,7 +142,6 @@ struct AiChatPage {
     }
   }
 
-  /** 下拉刷新：每次多加载 PAGE_SIZE 条更早对话 */
   private onPullRefresh(): void {
     if (this.shownCount >= this.allBubbles.length) {
       this.refreshing = false;
@@ -167,7 +161,6 @@ struct AiChatPage {
     }, 100);
   }
 
-  // ===== 发送 =====
 
   async sendMessage(): Promise<void> {
     const text: string = this.input.trim();
@@ -207,7 +200,6 @@ struct AiChatPage {
 
   build() {
     Column() {
-      // ===== 顶栏 =====
       Row({ space: 12 }) {
         Button('返回')
           .fontSize(14)
@@ -231,7 +223,6 @@ struct AiChatPage {
       .width('100%')
       .padding({ top: 14, bottom: 12 })
 
-      // ===== 更早对话提示 =====
       if (this.olderRemaining > 0) {
         Text(`下拉查看更早的对话（还有 ${this.olderRemaining} 条）`)
           .fontSize(11)
@@ -240,7 +231,6 @@ struct AiChatPage {
           .padding({ bottom: 6 })
       }
 
-      // ===== 消息列表（下拉加载历史） =====
       Refresh({ refreshing: $$this.refreshing }) {
         Scroll(this.scroller) {
           Column({ space: 12 }) {
@@ -273,7 +263,6 @@ struct AiChatPage {
         this.onPullRefresh();
       })
 
-      // ===== 输入区 =====
       Row({ space: 10 }) {
         TextInput({ placeholder: '问点什么，如：二里头遗址的发现意义？', text: this.input })
           .layoutWeight(1)

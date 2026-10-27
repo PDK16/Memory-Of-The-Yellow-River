@@ -1,16 +1,3 @@
-/**
- * 攻略信息流卡片组件（小红书笔记风格单列卡片，独立封装，便于后续对接后端）。
- *
- * 结构：
- * 1. 头部：发布者头像（首字色块）、昵称、发布时间；
- * 2. 内容区（按类型）：
- *    - 图文攻略：标题 + 正文（超长自动折叠，可 展开/收起）+ 配图（1图大图 / 多图三列网格）；
- *    - 视频攻略：卡片内嵌视频播放器（静音自动播放、可暂停）+ 标题 + 文字描述；
- * 3. 右下角操作区：点赞（可切换状态）/ 评论（跳转详情评论区）/ 收藏（可切换状态）。
- *
- * 数据通过 @ObjectLink 直接感知 GuideFeedItem 字段变化（点赞/收藏/评论后自动刷新），
- * 对接后端时仅需保证接口返回体能映射为 GuideFeedItem，本组件无需改动。
- */
 import { router } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -26,28 +13,21 @@ import {
 import { FeedVideoPlayer } from './FeedVideoPlayer';
 
 const TAG = 'GuideFeedCard';
-/** 超过该字数判定为长文，显示"展开全文/收起" */
 const LONG_TEXT_LENGTH: number = 100;
-/** 折叠时正文最多显示行数 */
 const COLLAPSED_MAX_LINES: number = 6;
 
 @Component
 export struct GuideFeedCard {
-  /** 攻略条目数据（@ObjectLink：store 中同一实例被修改时卡片自动刷新） */
   @ObjectLink item: GuideFeedItem;
-  /** 是否为信息流当前吸附（激活）项：视频攻略仅在该状态自动播放 */
   @Prop isActive: boolean = false;
-  /** 长文是否处于展开状态 */
   @State expanded: boolean = false;
 
   private store: GuideFeedStore = GuideFeedStore.getInstance();
 
-  /** 是否长文（需要折叠） */
   private isLongText(): boolean {
     return this.item.content.length > LONG_TEXT_LENGTH;
   }
 
-  /** 跳转攻略详情页（携带条目 id） */
   private goDetail(): void {
     const params: Record<string, Object> = { 'feedId': this.item.id };
     router.pushUrl({ url: 'pages/GuideFeedDetailPage', params: params })
@@ -56,22 +36,18 @@ export struct GuideFeedCard {
       });
   }
 
-  /** 点赞 / 取消点赞（切换状态） */
   private onLike(): void {
     this.store.toggleLike(this.item.id);
   }
 
-  /** 收藏 / 取消收藏（切换状态） */
   private onFavorite(): void {
     this.store.toggleFavorite(this.item.id);
   }
 
-  /** 配图是否为真实图片 URL（模拟数据使用 'grad:起始色:结束色' 渐变占位标记） */
   private isRealImage(url: string): boolean {
     return url.startsWith('http');
   }
 
-  /** 解析渐变占位标记的颜色对 */
   private gradColors(url: string): Array<[ResourceColor, number]> {
     const parts: string[] = url.split(':');
     if (parts.length < 3) {
@@ -80,7 +56,6 @@ export struct GuideFeedCard {
     return [[parts[1], 0.0], [parts[2], 1.0]];
   }
 
-  /** 单张配图渲染：真实 URL 走图片加载，模拟标记渲染渐变占位块 */
   @Builder
   imageCell(url: string, index: number, cellHeight: number) {
     if (this.isRealImage(url)) {
@@ -110,7 +85,6 @@ export struct GuideFeedCard {
     }
   }
 
-  /** 配图网格：1 图大图展示；多图三列网格布局 */
   @Builder
   imageGrid() {
     if (this.item.images.length === 1) {
@@ -129,11 +103,9 @@ export struct GuideFeedCard {
     }
   }
 
-  /** 头部：发布者头像 + 昵称 + 发布时间 */
   @Builder
   cardHeader() {
     Row({ space: 10 }) {
-      // 头像：昵称首字圆形色块（模拟头像；后端接入后可替换为头像图片 URL）
       Text(this.item.authorName.length > 0 ? this.item.authorName.substring(0, 1) : '友')
         .width(40)
         .height(40)
@@ -151,7 +123,6 @@ export struct GuideFeedCard {
             .fontColor('#111827')
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-          // 官方内容徽标（遗迹官方导览视频）
           if (this.item.official) {
             Text('官方')
               .fontSize(9)
@@ -174,7 +145,6 @@ export struct GuideFeedCard {
     .alignItems(VerticalAlign.Center)
   }
 
-  /** 图文攻略内容区：标题 + 可折叠正文 + 配图 */
   @Builder
   textBody() {
     Column({ space: 8 }) {
@@ -192,7 +162,6 @@ export struct GuideFeedCard {
         .width('100%')
         .maxLines(this.expanded ? 10000 : COLLAPSED_MAX_LINES)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
-      // 长文折叠/展开开关
       if (this.isLongText()) {
         Text(this.expanded ? '收起' : '展开全文')
           .fontSize(13)
@@ -208,7 +177,6 @@ export struct GuideFeedCard {
     .alignItems(HorizontalAlign.Start)
   }
 
-  /** 视频攻略内容区：内嵌播放器 + 标题 + 文字描述 */
   @Builder
   videoBody() {
     Column({ space: 8 }) {
@@ -235,12 +203,10 @@ export struct GuideFeedCard {
     .alignItems(HorizontalAlign.Start)
   }
 
-  /** 右下角操作区：点赞 / 评论 / 收藏 */
   @Builder
   actionBar() {
     Row({ space: 22 }) {
       Blank()
-      // 点赞（点击切换状态）
       Column({ space: 2 }) {
         SymbolGlyph(this.item.liked ? $r('sys.symbol.heart_fill') : $r('sys.symbol.heart'))
           .fontSize(22)
@@ -253,7 +219,6 @@ export struct GuideFeedCard {
       .onClick(() => {
         this.onLike();
       })
-      // 评论（跳转详情页评论区）
       Column({ space: 2 }) {
         SymbolGlyph($r('sys.symbol.message'))
           .fontSize(22)
@@ -266,7 +231,6 @@ export struct GuideFeedCard {
       .onClick(() => {
         this.goDetail();
       })
-      // 收藏（点击切换状态）
       Column({ space: 2 }) {
         SymbolGlyph(this.item.favorited ? $r('sys.symbol.star_fill') : $r('sys.symbol.star'))
           .fontSize(22)
@@ -300,7 +264,6 @@ export struct GuideFeedCard {
     .backgroundColor('#FFFFFF')
     .alignItems(HorizontalAlign.Start)
     .onClick(() => {
-      // 点击卡片整体进入详情页
       this.goDetail();
     })
   }

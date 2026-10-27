@@ -8,7 +8,6 @@ import { SERVER_BASE } from '../common/constants/Constants';
 
 const TAG = 'AuthService';
 
-/** AES-256 密钥种子与 GCM 附加认证数据（演示级固定值，正式版应接入 HUKS/Asset 存储） */
 const KEY_SECRET: string = 'hhjy#2026#jwt#key#seed';
 const GCM_AAD: string = 'hhjy-auth-aad';
 const IV_LEN: number = 12;
@@ -83,10 +82,6 @@ function toBlob(bytes: Uint8Array): cryptoFramework.DataBlob {
   return blob;
 }
 
-/**
- * 账号服务：注册 / 登录 / 退出，JWT 以 AES-256-GCM 加密后落盘
- * （preferences 中只存 base64(iv||cipher||tag)，不落明文）。
- */
 export class AuthService {
   private prefs: preferences.Preferences | null = null;
   private symKey: cryptoFramework.SymKey | null = null;
@@ -142,7 +137,6 @@ export class AuthService {
       }
       let nameToSave: string = username;
       if (username.indexOf('@') >= 0) {
-        // 使用邮箱登录时，取服务器上的真实用户名保存
         const meResp: http.HttpResponse | undefined =
           await this.requestJson('/auth/me', http.RequestMethod.GET, parsed.token, '');
         if (meResp !== undefined && meResp.responseCode === 200) {
@@ -170,7 +164,6 @@ export class AuthService {
     await this.prefs!.flush();
   }
 
-  /** 拉取云端资料；网络失败时回退到本地缓存。未登录返回 undefined。 */
   async fetchProfile(context: common.Context): Promise<UserProfile | undefined> {
     const saved: SavedUser | undefined = await this.loadSaved(context);
     if (saved === undefined) {
@@ -210,7 +203,6 @@ export class AuthService {
     }
   }
 
-  /** 更新云端资料，成功返回 true。 */
   async updateProfile(context: common.Context, profile: UserProfile): Promise<boolean> {
     const saved: SavedUser | undefined = await this.loadSaved(context);
     if (saved === undefined) {
@@ -234,7 +226,6 @@ export class AuthService {
     return true;
   }
 
-  /** 发送邮箱验证码。ok=true 时 devCode 为开发模式回传的验证码（可能为空）。 */
   async sendEmailCode(email: string): Promise<EmailSendResult> {
     const body: string = JSON.stringify({ email: email });
     const resp: http.HttpResponse | undefined = await this.postJson('/auth/email/send', body);
@@ -253,7 +244,6 @@ export class AuthService {
     }
   }
 
-  /** 邮箱验证码登录，成功返回空串，失败返回错误信息。 */
   async emailLogin(context: common.Context, email: string, code: string): Promise<string> {
     const body: string = JSON.stringify({ email: email, code: code });
     const resp: http.HttpResponse | undefined = await this.postJson('/auth/email/login', body);
@@ -286,7 +276,6 @@ export class AuthService {
     }
   }
 
-  /** 绑定邮箱，成功返回空串，失败返回错误信息。 */
   async bindEmail(context: common.Context, email: string, code: string): Promise<string> {
     const saved: SavedUser | undefined = await this.loadSaved(context);
     if (saved === undefined) {
@@ -304,7 +293,6 @@ export class AuthService {
     return '';
   }
 
-  /** 修改登录用户名，成功返回空串（同时更新本地保存的用户名）。 */
   async updateUsername(context: common.Context, newUsername: string): Promise<string> {
     const saved: SavedUser | undefined = await this.loadSaved(context);
     if (saved === undefined) {
@@ -323,7 +311,6 @@ export class AuthService {
     return '';
   }
 
-  /** 验证原密码是否正确，正确返回空串。 */
   async verifyOldPassword(context: common.Context, oldPassword: string): Promise<string> {
     const saved: SavedUser | undefined = await this.loadSaved(context);
     if (saved === undefined) {
@@ -341,7 +328,6 @@ export class AuthService {
     return '';
   }
 
-  /** 修改密码（需原密码），成功返回空串。 */
   async changePassword(context: common.Context, oldPassword: string,
     newPassword: string): Promise<string> {
     const saved: SavedUser | undefined = await this.loadSaved(context);
@@ -360,7 +346,6 @@ export class AuthService {
     return '';
   }
 
-  /** 通过邮箱验证码重置密码（无需登录），成功返回空串。 */
   async resetPassword(email: string, code: string, newPassword: string): Promise<string> {
     const body: string = JSON.stringify({ email: email, code: code, new_password: newPassword });
     const resp: http.HttpResponse | undefined = await this.postJson('/auth/password/reset', body);
@@ -373,7 +358,6 @@ export class AuthService {
     return '';
   }
 
-  /** 邮箱验证码注册账号（自动生成用户名），成功返回空串。 */
   async registerByEmail(email: string, code: string, password: string): Promise<string> {
     const body: string = JSON.stringify({ email: email, code: code, password: password });
     const resp: http.HttpResponse | undefined = await this.postJson('/auth/email/register', body);
@@ -393,7 +377,6 @@ export class AuthService {
         return parsed.detail;
       }
     } catch (error) {
-      // fallthrough
     }
     return '操作失败，请稍后重试';
   }
@@ -429,7 +412,6 @@ export class AuthService {
     }
   }
 
-  /** 读取已保存的登录态（解密失败自动清除）。未登录返回 undefined。 */
   async loadSaved(context: common.Context): Promise<SavedUser | undefined> {
     await this.ensureReady(context);
     const rawUsername: preferences.ValueType = this.prefs!.getSync(KEY_USERNAME, '');

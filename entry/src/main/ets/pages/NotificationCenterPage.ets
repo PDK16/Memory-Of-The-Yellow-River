@@ -44,7 +44,6 @@ struct NotificationCenterPage {
   }
 
   private async loadAll(): Promise<void> {
-    // 已登录时先与云端同步删除状态（跨设备一致），再渲染列表
     await CloudSyncService.syncNotifications(getContext(this));
     await this.loadDeletedIds();
     try {
@@ -89,7 +88,6 @@ struct NotificationCenterPage {
     }
     this.deletedIds.push(item.id);
     this.notifications = this.filterDeleted(this.notifications);
-    // 删除状态持久化到云端（跨设备同步）
     CloudSyncService.recordNotificationDelete(getContext(this), item.id);
   }
 
@@ -163,7 +161,6 @@ struct NotificationCenterPage {
 
   build() {
     Column() {
-      // ===== 顶栏：返回 + 标题 + 清空入口 =====
       Row() {
         Button('返回')
           .fontSize(14)
@@ -217,7 +214,6 @@ struct NotificationCenterPage {
           .layoutWeight(1)
           .justifyContent(FlexAlign.Center)
         } else {
-          // ===== 通知列表：顶格排列，右滑显示删除 =====
           List() {
             ForEach(this.notifications, (item: AnnouncementInfo) => {
               ListItem() {

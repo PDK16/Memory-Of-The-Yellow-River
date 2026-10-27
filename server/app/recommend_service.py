@@ -1,13 +1,3 @@
-"""AI recommendation service backed by LangChain + Mimo (OpenAI-compatible API).
-
-Loads the site corpus from the app's sites_seed.json (site_id = seed index + 1,
-matching the app-side RDB auto-increment ids), builds a prompt from the user's
-liked sites, and asks the model for strict-JSON recommendations with reasons.
-
-Any failure (missing key, network error, malformed output) raises
-RecommendUnavailable so the router can degrade to HTTP 503, letting the app
-fall back to its local recommendation algorithm.
-"""
 
 import json
 import logging
@@ -24,11 +14,6 @@ class RecommendUnavailable(Exception):
 
 
 def load_site_corpus(knowledge_base_url: str, cache_path: Path, local_path: Path) -> 'SiteCorpus':
-    """加载遗址语料（RAG 知识库）：云端 OSS 优先 -> 本地缓存 -> 随包种子 三级回退。
-
-    云端拉取成功后写缓存，之后即使 OSS 不可达，其他设备/下次启动仍可用
-    最近一次的云端知识库。
-    """
     if knowledge_base_url:
         try:
             import urllib.request
@@ -64,7 +49,6 @@ def load_site_corpus(knowledge_base_url: str, cache_path: Path, local_path: Path
 
 class SiteCorpus:
     def __init__(self, seed):
-        """seed: 随包种子路径（Path/str）或云端拉取的遗址记录列表。"""
         if isinstance(seed, (str, Path)):
             try:
                 raw = json.loads(Path(seed).read_text(encoding='utf-8'))
@@ -84,7 +68,6 @@ class SiteCorpus:
                     'type': str(s.get('type', '')),
                     'city': str(s.get('city', '')),
                     'intro': str(s.get('intro', ''))[:160],
-                    # RAG 全文资料（AI 问答检索用，不截断）
                     'intro_full': str(s.get('intro', '')),
                     'archaeology': str(s.get('archaeology', '')),
                     'events': str(s.get('events', '')),
@@ -159,7 +142,7 @@ class RecommendService:
         try:
             response = self._llm().invoke(prompt)
             content = response.content if isinstance(response.content, str) else str(response.content)
-        except Exception as exc:  # network / SDK errors all degrade to 503
+        except Exception as exc:
             logger.warning('Mimo invoke failed: %s', exc)
             raise RecommendUnavailable(f'llm invoke failed: {exc}') from exc
         items = self._parse_items(content, liked_ids, top_n)

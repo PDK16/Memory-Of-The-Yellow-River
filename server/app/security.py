@@ -1,4 +1,3 @@
-"""Password hashing (bcrypt) and JWT helpers."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -35,5 +34,4 @@ def create_token(secret: str, expire_days: int, user_id: int, username: str) -> 
 
 
 def parse_token(secret: str, token: str) -> dict:
-    """Return the payload or raise jwt.PyJWTError."""
     return jwt.decode(token, secret, algorithms=['HS256'])

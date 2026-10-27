@@ -33,12 +33,10 @@ export struct CollectionPage {
   @State selectedTagId: number = 0;
   @State newTagName: string = '';
   @State loading: boolean = true;
-  // 为标签选择遗址（新建标签后的下一步，或从标签管理进入）
   @State pickingTagId: number = 0;
   @State pickingTagName: string = '';
   @State pickingFavorites: FavoriteWithSite[] = [];
   @State pickingSelectedFavIds: number[] = [];
-  // 标签管理（长按标签：重命名 / 删除 / 选择遗址）
   @State editingTagId: number = 0;
   @State editingTagName: string = '';
   @State renameInput: string = '';
@@ -48,7 +46,6 @@ export struct CollectionPage {
     this.syncFromCloud();
   }
 
-  /** 已登录时与云端做收藏数据集 LWW 同步（拉取合并 + 推送较新记录）。 */
   private async syncFromCloud(): Promise<void> {
     const result = await CloudSyncService.pullFavorites(getContext(this));
     if (result === 'applied') {
@@ -57,7 +54,6 @@ export struct CollectionPage {
     }
   }
 
-  /** 本地收藏/标签发生变化后推送到云端（已登录时）。 */
   private pushToCloud(): void {
     CloudSyncService.pushFavorites(getContext(this));
   }
@@ -119,7 +115,6 @@ export struct CollectionPage {
       this.newTagName = '';
       await this.refreshTags();
       this.pushToCloud();
-      // 创建成功后进入“选择遗址”下一步
       await this.startPickingForTag(tag.id, tag.name);
       this.toast(`标签「${tag.name}」已创建，请选择要加入的遗址`);
     } catch (error) {

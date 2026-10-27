@@ -51,7 +51,6 @@ struct Index {
   @State heroIndex: number = 0;
   @State currentTab: number = 0;
   @Provide refreshTick: number = 0;
-  // 悬浮 AI 小机器人（可拖动，遗址考古造型）
   @State ballX: number = 0;
   @State ballY: number = 0;
   private screenW: number = 0;
@@ -76,7 +75,6 @@ struct Index {
   onPageShow(): void {
     this.refreshUser();
     this.refreshTick++;
-    // 回到主页时触发云端全量同步（内部 60s 节流；未登录静默跳过）
     CloudSyncService.syncAll(getContext(this)).catch((): void => {
     });
     CloudSyncService.ensureNetworkWatch(getContext(this));
@@ -320,7 +318,6 @@ struct Index {
   homeTab() {
     Scroll() {
       Column() {
-        // ===== 顶栏：头像 + 问候 + 铃铛 =====
         Row() {
           Row({ space: 10 }) {
             this.topAvatar()
@@ -355,7 +352,6 @@ struct Index {
         .alignItems(VerticalAlign.Center)
         .margin({ top: 14 })
 
-        // ===== 公告条 =====
         if (this.announcements.length > 0) {
           Row({ space: 8 }) {
             Text('公告')
@@ -384,7 +380,6 @@ struct Index {
           })
         }
 
-        // ===== 大标题：毛笔字 + 黄河小图 =====
         Row({ space: 14 }) {
           Column() {
             Row() {
@@ -518,7 +513,6 @@ struct Index {
         .width('100%')
         .margin({ top: 10 })
 
-        // ===== 主视觉：推荐遗址大图轮播（右侧出血）=====
         if (this.recommendSites.length > 0) {
           Swiper() {
             ForEach(this.recommendSites, (site: Site, index: number) => {
@@ -538,7 +532,6 @@ struct Index {
             this.heroIndex = index;
           })
 
-          // ===== 分页圆点 =====
           Row({ space: 6 }) {
             ForEach(this.recommendSites, (site: Site, index: number) => {
               if (index === this.heroIndex) {
@@ -558,7 +551,6 @@ struct Index {
           .margin({ top: 14 })
         }
 
-        // ===== 遗址 3D 漫游入口（Web 组件 + CesiumJS/Leaflet 双引擎地图） =====
         Button('开启遗址 3D 漫游')
           .width('100%')
           .height(50)
@@ -572,7 +564,6 @@ struct Index {
             goTo('pages/RoamPage');
           })
 
-        // ===== 全部遗址列表 =====
         if (this.filteredSites.length > 0) {
           Row() {
             Text('全部遗址')
@@ -619,7 +610,6 @@ struct Index {
             .margin({ top: 30 })
         }
 
-        // ===== 数据来源 =====
         Row() {
           Column({ space: 4 }) {
             Text('遗址照片与基础数据来源一览')
@@ -655,15 +645,12 @@ struct Index {
 
   @Builder
   floatingAiBall() {
-    // 遗址考古小机器人造型：青铜渐变圆底 + 考古探测天线 + 象牙白机器人脸 + "AI"胸牌
     Stack({ alignContent: Alignment.Center }) {
       Column() {
-        // 探测天线（顶端信号灯 + 天线杆）
         Circle({ width: 4, height: 4 })
           .fill('#F5C97B')
         Rect({ width: 1.5, height: 4, radiusWidth: 0.75, radiusHeight: 0.75 })
           .fill('#F7EBD3')
-        // 机器人头部：圆角方脸 + 双眼 + 嘴
         Column({ space: 2.5 }) {
           Row({ space: 5 }) {
             Circle({ width: 4.5, height: 4.5 })
@@ -681,7 +668,6 @@ struct Index {
         .borderRadius(6)
         .backgroundColor('#F7EBD3')
         .margin({ top: 1.5 })
-        // 机身胸牌：深青铜屏幕显示"AI"
         Text('AI')
           .fontSize(7)
           .fontWeight(FontWeight.Bold)

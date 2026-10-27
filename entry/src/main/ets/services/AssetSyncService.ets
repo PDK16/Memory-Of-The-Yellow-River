@@ -35,10 +35,6 @@ interface SceneMetaRaw {
   version?: number;
 }
 
-/**
- * 云端 3D 场景资产同步：拉取 manifest → 比对版本 → 下载 glb → md5 校验。
- * 任何网络/校验失败都降级为本地缓存或内置 rawfile，保证离线可用（A-08）。
- */
 export class AssetSyncService {
   private sceneDir: string = '';
   private metaPath: string = '';
@@ -195,9 +191,6 @@ export class AssetSyncService {
     return { sceneUri: '', version: version, fromCloud: false };
   }
 
-  /**
-   * 返回可用的 3D 场景资产：云端最新 > 本地缓存 > 内置（sceneUri 为空串）。
-   */
   async ensureLatestScene(context: common.Context): Promise<SceneAsset> {
     this.ensureDirs(context);
     const cachedVersion: number = this.readCachedVersion();

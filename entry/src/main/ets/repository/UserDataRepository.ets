@@ -19,7 +19,6 @@ export class UserDataRepository {
 
   async addFavorite(siteId: number): Promise<FavoriteWithSite> {
     const now: number = Date.now();
-    // 软删除复活 + 新增一体（UNIQUE(site_id, user_id) 冲突时清除墓碑）
     const sql: string = `INSERT INTO favorites(site_id, user_id, created_at, updated_at, deleted)
       VALUES(?, 'local', ?, ?, 0)
       ON CONFLICT(site_id, user_id) DO UPDATE SET deleted = 0, updated_at = excluded.updated_at`;
@@ -51,7 +50,6 @@ export class UserDataRepository {
         rows.close();
       }
       if (favoriteId >= 0) {
-        // 软删除墓碑 + 清除绑定（与服务端删除语义一致）
         await this.store.executeSql('DELETE FROM site_tags WHERE favorite_id = ?', [favoriteId]);
         await this.store.executeSql(
           'UPDATE favorites SET deleted = 1, updated_at = ? WHERE id = ?', [now, favoriteId]);
@@ -179,7 +177,6 @@ export class UserDataRepository {
       hilog.error(0x0000, TAG, 'addTag failed: %{public}s', JSON.stringify(error));
       throw new Error('addTag failed');
     }
-    // 已存在（含软删除墓碑）时复活
     const rows: relationalStore.ResultSet = await this.safeQuerySql(
       'SELECT id, deleted FROM tags WHERE name = ?', [trimmed]);
     let tagId: number = -1;
@@ -233,7 +230,6 @@ export class UserDataRepository {
     const predicates: relationalStore.RdbPredicates = new relationalStore.RdbPredicates('tags');
     predicates.equalTo('id', tagId);
     await this.store.update(bucket, predicates);
-    // 绑定该标签的收藏记录内嵌标签列表变化，需提升其 updated_at 以便 LWW 推送
     await this.safeExecuteSql(
       'UPDATE favorites SET updated_at = ? WHERE id IN ' +
       '(SELECT favorite_id FROM site_tags WHERE tag_id = ?)', [now, tagId]);
@@ -242,7 +238,6 @@ export class UserDataRepository {
 
   async deleteTag(tagId: number): Promise<void> {
     const now: number = Date.now();
-    // 受影响收藏的标签列表变化，先提升其 updated_at
     await this.safeExecuteSql(
       'UPDATE favorites SET updated_at = ? WHERE id IN ' +
       '(SELECT favorite_id FROM site_tags WHERE tag_id = ?)', [now, tagId]);
@@ -250,7 +245,6 @@ export class UserDataRepository {
       new relationalStore.RdbPredicates('site_tags');
     bindingPredicates.equalTo('tag_id', tagId);
     await this.store.delete(bindingPredicates);
-    // 软删除墓碑（独立标签的删除通过墓碑同步到云端）
     await this.safeExecuteSql(
       'UPDATE tags SET deleted = 1, updated_at = ? WHERE id = ?', [now, tagId]);
     SyncHolder.notifyLocalChange();
@@ -265,7 +259,6 @@ export class UserDataRepository {
     return this.queryFavoritesBySql(sql, [tagId]);
   }
 
-  /** 构建本地收藏同步记录（含删除墓碑与内嵌标签），用于 LWW 推送。 */
   async buildFavoriteRecords(): Promise<SyncFavoriteRecord[]> {
     const sql: string = "SELECT id, site_id, created_at, updated_at, deleted FROM favorites " +
       "WHERE user_id = 'local' ORDER BY site_id";
@@ -290,7 +283,6 @@ export class UserDataRepository {
     return records;
   }
 
-  /** 构建未绑定任何收藏的独立标签记录（含墓碑），用于 LWW 推送。 */
   async buildLooseTagRecords(): Promise<SyncLooseTagRecord[]> {
     const sql: string = 'SELECT name, updated_at, deleted FROM tags ' +
       'WHERE is_preset = 0 AND id NOT IN (SELECT DISTINCT tag_id FROM site_tags)';
@@ -311,7 +303,6 @@ export class UserDataRepository {
     return records;
   }
 
-  /** 云端收藏记录合并到本地（记录级 LWW：云端 updated_at 更新者胜）。 */
   async mergeCloudFavorites(records: SyncFavoriteRecord[]): Promise<void> {
     for (let i = 0; i < records.length; i++) {
       const record: SyncFavoriteRecord = records[i];
@@ -330,7 +321,7 @@ export class UserDataRepository {
       }
       if (favoriteId < 0) {
         if (record.deleted) {
-          continue; // 未知站点的墓碑，无需落地
+          continue;
         }
         const bucket: relationalStore.ValuesBucket = {
           'site_id': record.siteId,
@@ -356,7 +347,6 @@ export class UserDataRepository {
     }
   }
 
-  /** 云端独立标签记录合并到本地（仅作用于未绑定的本地标签）。 */
   async mergeCloudLooseTags(records: SyncLooseTagRecord[]): Promise<void> {
     for (let i = 0; i < records.length; i++) {
       const record: SyncLooseTagRecord = records[i];
@@ -389,7 +379,6 @@ export class UserDataRepository {
         await this.store.insert('tags', bucket, relationalStore.ConflictResolution.ON_CONFLICT_IGNORE);
         continue;
       }
-      // 绑定中的标签跟随收藏记录同步，独立标签记录不覆盖
       const boundRows: relationalStore.ResultSet = await this.safeQuerySql(
         'SELECT COUNT(*) AS c FROM site_tags WHERE tag_id = ?', [tagId]);
       let boundCount: number = 0;
@@ -450,7 +439,6 @@ export class UserDataRepository {
     return names;
   }
 
-  /** 确保标签行存在（软删除的复活），返回标签 id。 */
   private async ensureTagRow(name: string, ts: number): Promise<number> {
     const rows: relationalStore.ResultSet = await this.safeQuerySql(
       'SELECT id, deleted FROM tags WHERE name = ?', [name]);
@@ -481,7 +469,6 @@ export class UserDataRepository {
     return rowId;
   }
 
-  /** 按云端记录重建某收藏的标签绑定（移除多余、补齐缺失）。 */
   private async rebuildFavoriteTags(favoriteId: number, tagNames: string[],
     ts: number): Promise<void> {
     const current: string[] = await this.tagNamesByFavorite(favoriteId);

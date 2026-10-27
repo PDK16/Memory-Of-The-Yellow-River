@@ -37,7 +37,6 @@ struct NotificationDetailPage {
 
   build() {
     Column() {
-      // ===== 顶栏：返回 + 标题 =====
       Row() {
         Text('←')
           .fontSize(22)
@@ -57,7 +56,6 @@ struct NotificationDetailPage {
 
       Scroll() {
         Column() {
-          // ===== 消息标题：加粗放大，顶格显示 =====
           Text(this.titleText)
             .fontSize(22)
             .fontWeight(FontWeight.Bold)
@@ -72,7 +70,6 @@ struct NotificationDetailPage {
               .width('100%')
               .margin({ top: 8 })
           }
-          // ===== 消息内容：标题下方显示 =====
           Text(this.contentText)
             .fontSize(15)
             .fontColor(COLOR_TEXT_SECONDARY)

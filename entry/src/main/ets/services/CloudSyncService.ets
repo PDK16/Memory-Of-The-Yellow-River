@@ -22,12 +22,6 @@ interface NotificationDeleteRaw {
   updatedAtMs?: number;
 }
 
-/**
- * 云端同步编排（记录级 LWW，updated_at 为 epoch 毫秒）：
- * 收藏（含内嵌标签、删除墓碑）/ 图谱主题 / 通知删除状态按账号同步到服务器。
- * 离线时的本地操作保留较新的 updated_at，联网后 syncAll 全量拉合并 + 推送补传。
- * 未登录时所有操作静默跳过（本地数据照常可用）。
- */
 export class CloudSyncService {
   private static pushingFavorites: boolean = false;
   private static pushingThemes: boolean = false;
@@ -38,10 +32,6 @@ export class CloudSyncService {
   private static authSvc: AuthService = new AuthService();
   private static cloudSvc: CloudBizService = new CloudBizService();
 
-  /**
-   * 全量同步入口：收藏 / 图谱 / 通知删除状态（登录后、网络恢复、回到主页时调用）。
-   * 默认 60 秒节流；force=true 时立即执行（登录成功后）。
-   */
   static async syncAll(context: common.Context, force: boolean = false): Promise<void> {
     const now: number = Date.now();
     if (!force && now - CloudSyncService.lastFullSyncAt < 60000) {
@@ -53,7 +43,6 @@ export class CloudSyncService {
     await CloudSyncService.syncNotifications(context);
   }
 
-  /** 收藏数据集完整同步：拉取云端记录 → 本地 LWW 合并 → 推送本地较新记录。 */
   static async syncFavorites(context: common.Context): Promise<SyncPullResult> {
     try {
       const saved = await CloudSyncService.authSvc.loadSaved(context);
@@ -81,7 +70,6 @@ export class CloudSyncService {
     }
   }
 
-  /** 本地收藏变更后的快速推送（进行中则跳过；失败静默，留待下次全量同步补传）。 */
   static async pushFavorites(context: common.Context): Promise<void> {
     if (CloudSyncService.pushingFavorites) {
       return;
@@ -107,12 +95,10 @@ export class CloudSyncService {
     }
   }
 
-  /** 收藏页进入时调用（保留旧名）：等价于收藏数据集完整同步。 */
   static async pullFavorites(context: common.Context): Promise<SyncPullResult> {
     return CloudSyncService.syncFavorites(context);
   }
 
-  /** 图谱数据集完整同步：拉取云端主题记录 → 本地 LWW 合并 → 推送本地较新记录。 */
   static async syncThemes(context: common.Context): Promise<SyncPullResult> {
     try {
       const saved = await CloudSyncService.authSvc.loadSaved(context);
@@ -138,7 +124,6 @@ export class CloudSyncService {
     }
   }
 
-  /** 本地图谱变更后的快速推送（进行中则跳过；失败静默，留待下次全量同步补传）。 */
   static async pushThemes(context: common.Context): Promise<void> {
     if (CloudSyncService.pushingThemes) {
       return;
@@ -163,7 +148,6 @@ export class CloudSyncService {
     }
   }
 
-  /** 拉取云端 AI 对话历史（未登录/失败返回 undefined）。 */
   static async pullChatHistory(context: common.Context): Promise<AiChatMessage[] | undefined> {
     try {
       const saved = await CloudSyncService.authSvc.loadSaved(context);
@@ -178,7 +162,6 @@ export class CloudSyncService {
     }
   }
 
-  /** 上传 AI 对话历史到云端（未登录/失败静默跳过）。 */
   static async pushChatHistory(context: common.Context,
     messages: AiChatMessage[]): Promise<void> {
     try {
@@ -195,7 +178,6 @@ export class CloudSyncService {
     }
   }
 
-  /** 读取本地已删除通知记录（兼容迁移旧 deleted_ids 数组格式）。 */
   static async loadNotificationDeletes(
     context: common.Context): Promise<SyncNotificationDeleteRecord[]> {
     try {
@@ -210,7 +192,6 @@ export class CloudSyncService {
       if (raw !== '[]') {
         return CloudSyncService.parseNotificationDeletes(raw);
       }
-      // 旧格式迁移：deleted_ids 数组 → 记录（时间戳 0）
       const legacyRaw: preferences.ValueType =
         await pref.get(LEGACY_DELETED_IDS_KEY, '[]');
       let legacy: string = '[]';
@@ -232,7 +213,6 @@ export class CloudSyncService {
     }
   }
 
-  /** 保存本地已删除通知记录。 */
   static async saveNotificationDeletes(context: common.Context,
     records: SyncNotificationDeleteRecord[]): Promise<void> {
     try {
@@ -246,14 +226,12 @@ export class CloudSyncService {
     }
   }
 
-  /** 记录一条通知删除（本地持久化 + 尽力推送云端）。 */
   static async recordNotificationDelete(context: common.Context,
     announcementId: number): Promise<void> {
     const ids: number[] = [announcementId];
     await CloudSyncService.recordNotificationDeletes(context, ids);
   }
 
-  /** 批量记录通知删除（本地持久化 + 尽力推送云端）。 */
   static async recordNotificationDeletes(context: common.Context,
     announcementIds: number[]): Promise<void> {
     const records: SyncNotificationDeleteRecord[] =
@@ -277,7 +255,6 @@ export class CloudSyncService {
     await CloudSyncService.pushNotificationDeletes(context);
   }
 
-  /** 通知删除状态完整同步：云端拉取 → 并集合并 → 本地保存 → 推送。 */
   static async syncNotifications(context: common.Context): Promise<void> {
     if (CloudSyncService.syncingNotifications) {
       return;
@@ -313,7 +290,6 @@ export class CloudSyncService {
     }
   }
 
-  /** 网络恢复监听：netAvailable 后延迟 3 秒触发全量同步（去抖）。 */
   static ensureNetworkWatch(context: common.Context): void {
     if (CloudSyncService.netConn !== undefined) {
       return;

@@ -1,13 +1,3 @@
-"""黄河记忆业务服务器入口。
-
-启动方式：
-    cd server/app
-    pip install -r requirements.txt
-    copy .env.example .env    # 按需修改
-    uvicorn main:app --host 0.0.0.0 --port 8000 --reload
-
-App 端通过局域网访问 http://<本机IP>:8000/ 下的各端点。
-"""
 
 import logging
 from contextlib import asynccontextmanager
@@ -34,7 +24,6 @@ DEMO_PASSWORD = 'huanghe2026'
 
 
 def fix_demo_user_password(factory) -> None:
-    """Rewrite the seed sentinel hash into a real bcrypt hash (idempotent)."""
     from sqlalchemy import select, update
     db = factory()
     try:
@@ -72,8 +61,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.session_factory = factory
 
-    # RAG 知识库：云端 OSS 优先 -> 本地缓存 -> 随包种子 三级回退，
-    # 任意设备部署的服务端均拉取同一份云端遗址资料
     corpus = load_site_corpus(
         settings.knowledge_base_url,
         Path(__file__).resolve().parent / 'knowledge_cache.json',

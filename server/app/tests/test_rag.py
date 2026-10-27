@@ -1,4 +1,3 @@
-"""RAG 检索（SiteKnowledgeBase）与云端知识库加载测试：不依赖 MySQL / MiMo API。"""
 
 import json
 import sys
@@ -40,7 +39,6 @@ def test_search_by_short_alias():
 def test_search_unrelated_question_still_returns_sites():
     kb = _kb()
     hits = kb.search('帮我写一段Python代码', top_k=4)
-    # 无关问题可能检索不到强相关资料，检索层不应崩溃
     assert isinstance(hits, list)
 
 
@@ -72,14 +70,12 @@ def test_document_contains_full_fields():
 
 
 def test_load_site_corpus_cloud_download_and_cache(tmp_path):
-    # file:// 模拟云端知识库地址：拉取成功并写入缓存
     corpus = load_site_corpus(SITES_SEED.as_uri(), tmp_path / 'cache.json', SITES_SEED)
     assert len(corpus.by_id) == 35
     assert (tmp_path / 'cache.json').is_file()
 
 
 def test_load_site_corpus_cloud_down_uses_cache(tmp_path):
-    # 云端不可达时回退本地缓存（云端上次成功拉取的内容）
     cache = tmp_path / 'cache.json'
     cache.write_text(json.dumps(
         [{'name': '测试遗址', 'era': '测试年代', 'type': '测试类型',
@@ -91,13 +87,11 @@ def test_load_site_corpus_cloud_down_uses_cache(tmp_path):
 
 
 def test_load_site_corpus_all_down_falls_back_to_seed(tmp_path):
-    # 云端与缓存均不可用时回退随包种子
     corpus = load_site_corpus('http://127.0.0.1:1/none.json',
                               tmp_path / 'missing.json', SITES_SEED)
     assert len(corpus.by_id) == 35
 
 
 def test_load_site_corpus_empty_url_uses_seed(tmp_path):
-    # 未配置云端地址：直接使用随包种子
     corpus = load_site_corpus('', tmp_path / 'cache.json', SITES_SEED)
     assert len(corpus.by_id) == 35

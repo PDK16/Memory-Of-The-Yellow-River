@@ -24,7 +24,6 @@ function goTo(route: string): void {
     });
 }
 
-/** 我的攻略独立页：从"我的"页进入，管理当前作者的全部攻略 */
 @Entry
 @Component
 struct MyGuidesPage {
@@ -51,7 +50,6 @@ struct MyGuidesPage {
     this.loadMyGuides();
   }
 
-  /** "我的攻略"按作者过滤：登录用用户名，未登录归入"游客" */
   private myAuthor(): string {
     return this.savedUser !== undefined ? this.savedUser.username : '游客';
   }
@@ -139,7 +137,6 @@ struct MyGuidesPage {
     await this.loadMyGuides();
   }
 
-  /** 我的攻略卡片：封面缩略图 + 标题/meta + 查看/编辑/删除 */
   @Builder
   myGuideCard(g: Guide) {
     Row({ space: 12 }) {

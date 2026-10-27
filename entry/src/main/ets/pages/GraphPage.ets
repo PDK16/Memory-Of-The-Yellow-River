@@ -91,7 +91,6 @@ export struct GraphPage {
   }
 
   async refreshAll(): Promise<void> {
-    // 已登录时与云端做图谱 LWW 同步（拉取合并 + 推送较新记录）
     await CloudSyncService.syncThemes(getContext(this));
     await this.refreshSites();
     await this.refreshGraph();

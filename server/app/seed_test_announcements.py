@@ -1,8 +1,3 @@
-"""One-off dev helper: insert extra test announcements into the business DB.
-
-Usage (PowerShell):
-  .venv/Scripts/python.exe seed_test_announcements.py
-"""
 
 import sys
 from datetime import datetime
@@ -10,8 +5,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from config import load_settings  # noqa: E402
-from database import Announcement, create_session_factory  # noqa: E402
+from config import load_settings
+from database import Announcement, create_session_factory
 
 TEST_ANNOUNCEMENTS = [
     ('【测试】AI 导游小黄河上线试运行',

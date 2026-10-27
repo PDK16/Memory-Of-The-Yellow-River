@@ -1,11 +1,3 @@
-"""AI 对话服务：基于 MiMo（OpenAI 兼容接口）+ RAG 的遗址问答助手。
-
-每次问答先由 SiteKnowledgeBase（BM25）从 35 处遗址的全文资料中检索出
-与问题最相关的若干份文档，作为唯一事实依据注入系统提示词，再结合用户
-多轮对话历史由大模型生成回答。生成采用低温度，并要求模型"仅依据检索
-资料作答、资料未提及须明说、事实信息与资料完全一致"，回答末尾追加
-实际引用的遗址来源，确保遗址问题的回答与 App 收录事实相符。
-"""
 
 import json
 import logging
@@ -23,7 +15,6 @@ MAX_QUERY_CHARS = 400
 MAX_MODERATION_TITLE_CHARS = 100
 MAX_MODERATION_CONTENT_CHARS = 5000
 
-# 清理 MiMo 回复中的引用角标，如 "仰韶村遗址[1]"
 CITATION_RE = re.compile(r'\[\d+\]')
 
 MODERATION_PROMPT_TEMPLATE = """你是「黄河记忆」App 的攻略发布审核员。请审核用户准备发布的攻略是否合规、真实，规则如下：
@@ -78,7 +69,6 @@ class AiChatService:
         return bool(self.base_url and self.api_key and self.model and self.kb.docs)
 
     def _llm(self, temperature: float = 0.6, timeout: int = 60):
-        # 懒加载：服务器核心逻辑不依赖 langchain 安装与否
         from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
         from langchain_openai import ChatOpenAI
         return ChatOpenAI(
@@ -91,7 +81,6 @@ class AiChatService:
 
     @staticmethod
     def _retrieval_query(history: list) -> str:
-        """检索查询：以最近几轮消息拼接（含上一轮回答），用于解析"它/这个遗址"等指代。"""
         parts: list = []
         total = 0
         for turn in reversed(history[-3:]):
@@ -105,7 +94,6 @@ class AiChatService:
         return ' '.join(reversed(parts))[:MAX_QUERY_CHARS]
 
     def chat(self, history: list) -> str:
-        """RAG 问答：检索相关遗址资料 → 注入提示词 → 低温度生成 → 追加来源。"""
         if not self.available:
             raise AiChatUnavailable('MiMo API not configured')
         query = self._retrieval_query(history)
@@ -140,7 +128,6 @@ class AiChatService:
         return reply[:MAX_REPLY_CHARS]
 
     def moderate(self, title: str, content: str) -> dict:
-        """攻略发布审核：返回 {'passed': bool, 'reason': str}，由 MiMo 判定内容合规性与真实性。"""
         if not self.available:
             raise AiChatUnavailable('MiMo API not configured')
         prompt = MODERATION_PROMPT_TEMPLATE.format(

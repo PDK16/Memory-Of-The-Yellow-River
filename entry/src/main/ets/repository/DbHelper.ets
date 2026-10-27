@@ -166,7 +166,6 @@ export class DbHelper {
     return store;
   }
 
-  /** 老库 additive 升级：补齐软删除/时间戳/client_id 列，并回填存量主题的 client_id。 */
   private static async migrateSchema(store: relationalStore.RdbStore): Promise<void> {
     const columns: string[][] = [
       ['favorites', 'deleted', 'INTEGER NOT NULL DEFAULT 0'],

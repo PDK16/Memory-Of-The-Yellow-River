@@ -35,12 +35,6 @@ function parseNumParam(params: Object | undefined, key: string, fallback: number
   return fallback;
 }
 
-/**
- * 遗址 2D 地图预览页（仿微信位置消息详情）：
- * 全屏 Leaflet + 高德栅格瓦片展示遗址坐标与红色大头针；
- * 底部白色圆角卡片展示遗址名称/朝代/城市，绿色"去导航"按钮
- * 弹出打开方式（高德/百度/腾讯），检测未安装时提示"该地图未安装"。
- */
 @Entry
 @Component
 struct MapPreviewPage {
@@ -116,7 +110,6 @@ struct MapPreviewPage {
 
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
-      // 全屏 2D 地图
       Web({ src: $rawfile('map/map_preview.html'), controller: this.webController })
         .javaScriptAccess(true)
         .domStorageAccess(true)
@@ -124,7 +117,6 @@ struct MapPreviewPage {
           this.flyToSite();
         })
 
-      // 底部位置卡片（仿微信位置详情）
       Column() {
         Text(this.siteName)
           .fontSize(18)
@@ -157,7 +149,6 @@ struct MapPreviewPage {
       .backgroundColor('#FFFFFF')
       .borderRadius({ topLeft: 16, topRight: 16 })
 
-      // 左上角悬浮返回按钮
       Row() {
         Text('‹')
           .fontSize(30)

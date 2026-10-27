@@ -1,18 +1,9 @@
-/**
- * 发布文字攻略页：
- * 1. 输入攻略标题（选填）与正文（必填，1000 字内）；
- * 2. 可选择配套图片（当前为模拟选图：渐变占位块，最多 9 张；接入后端后替换为 PhotoViewPicker 真实选图）；
- * 3. 点击"发布"写入本地模拟数据（GuideFeedStore）并返回，攻略 Tab 自动刷新显示新内容。
- */
 import { router } from '@kit.ArkUI';
 import { COLOR_TEXT_SECONDARY, COLOR_TEXT_TERTIARY, COLOR_UNSELECTED } from '../common/constants/Constants';
 import { GuideFeedStore } from '../services/GuideFeedStore';
 
-/** 正文最大字数 */
 const MAX_CONTENT_LENGTH: number = 1000;
-/** 配图最大张数 */
 const MAX_IMAGE_COUNT: number = 9;
-/** 可选配图池（模拟数据：'grad:起始色:结束色' 渐变占位标记） */
 const IMAGE_POOL: string[] = [
   'grad:#FDE68A:#D97706',
   'grad:#FED7AA:#C2410C',
@@ -25,11 +16,8 @@ const IMAGE_POOL: string[] = [
 @Entry
 @Component
 struct PublishTextGuidePage {
-  /** 标题输入内容（选填） */
   @State titleInput: string = '';
-  /** 正文输入内容（必填） */
   @State contentInput: string = '';
-  /** 已选配图列表（模拟选图：渐变占位标记） */
   @State selectedImages: string[] = [];
 
   private store: GuideFeedStore = GuideFeedStore.getInstance();
@@ -38,7 +26,6 @@ struct PublishTextGuidePage {
     this.getUIContext().getPromptAction().showToast({ message: msg, duration: 2000 });
   }
 
-  /** 切换配图选中状态（最多 9 张） */
   private toggleImage(url: string): void {
     const exists: boolean = this.selectedImages.indexOf(url) >= 0;
     if (exists) {
@@ -52,7 +39,6 @@ struct PublishTextGuidePage {
     this.selectedImages = this.selectedImages.concat([url]);
   }
 
-  /** 解析渐变占位标记的颜色对 */
   private gradColors(url: string): Array<[ResourceColor, number]> {
     const parts: string[] = url.split(':');
     if (parts.length < 3) {
@@ -61,20 +47,17 @@ struct PublishTextGuidePage {
     return [[parts[1], 0.0], [parts[2], 1.0]];
   }
 
-  /** 校验并发布 */
   private submit(): void {
     const content: string = this.contentInput.trim();
     if (content === '') {
       this.toast('攻略内容不能为空');
       return;
     }
-    // 写入本地模拟数据仓库，成功后攻略 Tab 通过 EVENT_FEED_CHANGED 事件自动刷新
     this.store.publishTextGuide(this.titleInput.trim(), content, this.selectedImages);
     this.toast('发布成功');
     router.back();
   }
 
-  /** 配图选择单元格（选中态高亮 + 勾选角标） */
   @Builder
   imagePickerCell(url: string) {
     Stack({ alignContent: Alignment.TopEnd }) {
@@ -90,7 +73,6 @@ struct PublishTextGuidePage {
       .alignItems(HorizontalAlign.Center)
       .linearGradient({ angle: 135, colors: this.gradColors(url) })
 
-      // 选中角标
       if (this.selectedImages.indexOf(url) >= 0) {
         SymbolGlyph($r('sys.symbol.checkmark_message_fill'))
           .fontSize(16)
@@ -113,7 +95,6 @@ struct PublishTextGuidePage {
 
   build() {
     Column() {
-      // 顶部标题栏
       Row() {
         Text('返回')
           .fontSize(14)
@@ -131,10 +112,8 @@ struct PublishTextGuidePage {
       }
       .width('100%')
 
-      // 表单区（可滚动）
       Scroll() {
         Column({ space: 12 }) {
-          // 标题（选填）
           TextInput({ placeholder: '标题（选填）' })
             .height(46)
             .fontSize(14)
@@ -145,7 +124,6 @@ struct PublishTextGuidePage {
               this.titleInput = value;
             })
 
-          // 正文（必填）
           TextArea({ placeholder: '分享你的黄河旅行攻略，让更多人看到…', text: this.contentInput })
             .height(160)
             .fontSize(14)
@@ -162,7 +140,6 @@ struct PublishTextGuidePage {
             .width('100%')
             .textAlign(TextAlign.End)
 
-          // 配图选择区（模拟选图）
           Text(`添加配图（模拟选图，最多 ${MAX_IMAGE_COUNT} 张）`)
             .fontSize(13)
             .fontWeight(FontWeight.Medium)
@@ -185,7 +162,6 @@ struct PublishTextGuidePage {
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
 
-      // 发布按钮
       Text('发布')
         .fontSize(16)
         .fontWeight(FontWeight.Medium)

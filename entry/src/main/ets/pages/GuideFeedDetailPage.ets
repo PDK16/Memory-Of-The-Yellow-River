@@ -1,14 +1,3 @@
-/**
- * 攻略详情页（信息流详情）：
- * 1. 完整展示攻略内容（视频攻略内嵌播放 / 图文攻略全文 + 配图）；
- * 2. 展示全部评论区，底部输入框可发表评论；
- * 3. 支持 点赞 / 收藏（与信息流卡片状态实时同步，共享同一 GuideFeedItem 实例）。
- *
- * 说明：@Entry 页面内 @State 无法感知外部（store）对同一实例的修改，
- * 按 V1 状态管理规范将详情内容抽取为 @ObjectLink 子组件
- * （GuideFeedDetailContent），点赞 / 收藏 / 评论后由 @Observed + @ObjectLink
- * 机制驱动子组件实时刷新。
- */
 import { router } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { GuideFeedComment, GuideFeedItem, GuideFeedKind } from '../model/GuideFeed';
@@ -25,22 +14,13 @@ import { FeedVideoPlayer } from '../components/FeedVideoPlayer';
 
 const TAG = 'GuideFeedDetailPage';
 
-/**
- * 评论列表子组件：
- * V1 中 ForEach 直接以 @Observed 对象的嵌套属性（item.comments）作数据源时，
- * 属性整体重新赋值不会触发 ForEach 重新 diff（表现为计数刷新、列表不新增）。
- * 此处改为 @Prop 接收评论数组：父组件因 @ObjectLink 刷新时重新求值传参，
- * @Prop 单向同步更新后驱动 ForEach 正常 diff 渲染新评论。
- */
 @Component
 struct CommentList {
   @Prop comments: GuideFeedComment[] = [];
 
-  /** 单条评论 */
   @Builder
   commentRow(comment: GuideFeedComment) {
     Row({ space: 10 }) {
-      // 评论者头像（首字色块）
       Text(comment.authorName.length > 0 ? comment.authorName.substring(0, 1) : '友')
         .width(32)
         .height(32)
@@ -90,16 +70,11 @@ struct CommentList {
   }
 }
 
-/**
- * 详情内容子组件：通过 @ObjectLink 感知 GuideFeedItem 的字段变化，
- * 点赞 / 收藏 / 发表评论后实时刷新（@Entry 页面中 @State 无此能力，故抽出）。
- */
 @Component
 struct GuideFeedDetailContent {
   @ObjectLink item: GuideFeedItem;
   private store: GuideFeedStore = GuideFeedStore.getInstance();
 
-  /** 解析配图渐变占位标记的颜色对（与 GuideFeedCard 保持一致） */
   private gradColors(url: string): Array<[ResourceColor, number]> {
     const parts: string[] = url.split(':');
     if (parts.length < 3) {
@@ -108,7 +83,6 @@ struct GuideFeedDetailContent {
     return [[parts[1], 0.0], [parts[2], 1.0]];
   }
 
-  /** 配图渲染：真实 URL 加载图片，模拟标记渲染渐变占位块 */
   @Builder
   detailImage(url: string, index: number, cellHeight: number) {
     if (url.startsWith('http')) {
@@ -138,7 +112,6 @@ struct GuideFeedDetailContent {
     }
   }
 
-  /** 详情配图区：1 图大图；多图两列网格 */
   @Builder
   detailImages() {
     if (this.item.images.length === 1) {
@@ -159,7 +132,6 @@ struct GuideFeedDetailContent {
 
   build() {
     Column({ space: 12 }) {
-      // 作者信息
       Row({ space: 10 }) {
         Text(this.item.authorName.length > 0 ? this.item.authorName.substring(0, 1) : '友')
           .width(40)
@@ -184,7 +156,6 @@ struct GuideFeedDetailContent {
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
-      // 视频攻略：内嵌播放（详情页恒为激活态，进入即静音自动播放）
       if (this.item.kind === GuideFeedKind.VIDEO) {
         FeedVideoPlayer({
           videoUrl: this.item.videoUrl,
@@ -192,7 +163,6 @@ struct GuideFeedDetailContent {
         })
       }
 
-      // 标题与正文（全文展示，不折叠）
       if (this.item.title !== '') {
         Text(this.item.title)
           .fontSize(19)
@@ -206,12 +176,10 @@ struct GuideFeedDetailContent {
         .lineHeight(23)
         .width('100%')
 
-      // 图文攻略的配图
       if (this.item.kind === GuideFeedKind.TEXT) {
         this.detailImages()
       }
 
-      // 操作区：点赞 / 收藏（点击切换，@ObjectLink 驱动实时刷新）
       Row({ space: 26 }) {
         SymbolGlyph(this.item.liked ? $r('sys.symbol.heart_fill') : $r('sys.symbol.heart'))
           .fontSize(24)
@@ -242,7 +210,6 @@ struct GuideFeedDetailContent {
         .color('#E5E7EB')
         .margin({ top: 4 })
 
-      // 评论区：全部评论（列表抽为 @Prop 子组件，保证新评论渲染）
       Text(`全部评论 (${this.item.comments.length})`)
         .fontSize(15)
         .fontWeight(FontWeight.Bold)
@@ -258,16 +225,13 @@ struct GuideFeedDetailContent {
 @Entry
 @Component
 struct GuideFeedDetailPage {
-  /** 攻略详情数据（与信息流卡片共享同一实例） */
   @State item: GuideFeedItem | undefined = undefined;
-  /** 评论输入框内容 */
   @State commentInput: string = '';
 
   private feedId: number = -1;
   private store: GuideFeedStore = GuideFeedStore.getInstance();
 
   aboutToAppear(): void {
-    // 解析路由参数：feedId（信息流条目 id）
     const params: Object | undefined = router.getParams();
     if (params !== undefined && params !== null) {
       const record: Record<string, Object> = params as Record<string, Object>;
@@ -286,7 +250,6 @@ struct GuideFeedDetailPage {
     this.getUIContext().getPromptAction().showToast({ message: msg, duration: 2000 });
   }
 
-  /** 发表评论：写入 store 后由 @ObjectLink 子组件自动刷新评论区 */
   private sendComment(): void {
     const content: string = this.commentInput.trim();
     if (content === '') {
@@ -300,7 +263,6 @@ struct GuideFeedDetailPage {
 
   build() {
     Column() {
-      // 顶部标题栏
       Row() {
         Text('返回')
           .fontSize(14)
@@ -328,7 +290,6 @@ struct GuideFeedDetailPage {
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
       } else {
-        // 正文（可滚动）——内容抽为 @ObjectLink 子组件，实时响应点赞/收藏/评论
         Scroll() {
           Column() {
             GuideFeedDetailContent({ item: this.item })
@@ -342,7 +303,6 @@ struct GuideFeedDetailPage {
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
 
-        // 底部评论输入栏
         Row({ space: 10 }) {
           TextInput({ placeholder: '说点什么…', text: this.commentInput })
             .layoutWeight(1)

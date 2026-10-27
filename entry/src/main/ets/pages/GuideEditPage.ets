@@ -19,7 +19,6 @@ import {
 const TAG = 'GuideEditPage';
 const MAX_IMAGES: number = 9;
 
-/** 编辑中的媒体条目：kind 为 'image' | 'video'，uri 为新选媒体库 uri，path 为已有媒体沙箱路径（新选为空串） */
 interface EditMedia {
   kind: string;
   uri: string;
@@ -33,7 +32,6 @@ struct GuideEditPage {
   @State contentInput: string = '';
   @State mediaItems: EditMedia[] = [];
   @State publishing: boolean = false;
-  /** AI 合规检测进行中（发布按钮显示"AI 检测中…"并禁止重复点击） */
   @State checking: boolean = false;
   @State editId: number = -1;
   private authSvc: AuthService = new AuthService();
@@ -52,7 +50,6 @@ struct GuideEditPage {
     }
   }
 
-  /** 编辑模式：按 id 载入原攻略内容 */
   private async loadForEdit(id: number): Promise<void> {
     try {
       const store = await DbHelper.getRdbStore(getContext(this));
@@ -147,7 +144,6 @@ struct GuideEditPage {
     }
   }
 
-  /** 把选中媒体拷贝到沙箱 filesDir/guides/（媒体库临时授权重启后会失效，需持久化一份用于列表展示） */
   private copyToSandbox(context: common.UIAbilityContext, item: EditMedia, index: number): string {
     const dir: string = `${context.filesDir}/guides`;
     if (!fileIo.accessSync(dir)) {
@@ -178,13 +174,11 @@ struct GuideEditPage {
     if (this.publishing || this.checking) {
       return;
     }
-    // ---------- AI 内容合规与真实性检测 ----------
     this.checking = true;
     const moderation: GuideModerationResult =
       await this.cloudSvc.moderateGuide(title, this.contentInput.trim());
     this.checking = false;
     if (moderation.status === 'block') {
-      // 检测不通过：弹窗提示原因并取消发布
       AlertDialog.show({
         title: '发布未通过 AI 审核',
         message: `${moderation.reason}\n\n请修改内容后重新发布。`,
@@ -199,7 +193,6 @@ struct GuideEditPage {
       return;
     }
     if (moderation.status === 'unavailable') {
-      // AI 服务不可达：放行发布但明确提示未检测
       this.toast('AI 审核服务暂不可用，本次发布未检测');
     }
     this.publishing = true;

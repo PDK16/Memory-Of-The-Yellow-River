@@ -1,29 +1,3 @@
-"""遗迹官方导览视频发布管线：
-桌面"遗址视频"文件夹 -> 阿里云 OSS / 内置服务器静态目录 -> MySQL site_videos 表。
-
-35 个视频文件名（去 .mp4 后缀）与 sites_seed.json 中的遗迹名称一一对应，
-按名称映射到 site_id（seed 顺序 1..35）。
-
-用法（PowerShell，项目根目录或任意目录均可）：
-  python server/oss/upload_site_videos.py
-      自动模式：已配置 OSS 环境变量则直传 OSS，否则复制到本地静态目录；
-      两种模式最后都会把 video_url 登记进 MySQL site_videos 表。
-  python server/oss/upload_site_videos.py --local
-      强制本地静态模式（内置服务器 /assets/site_videos/ 直接服务，无需 OSS）。
-  python server/oss/upload_site_videos.py --oss
-      强制 OSS 模式。
-  python server/oss/upload_site_videos.py --force
-      跳过"已存在则跳过"检查，强制重新上传/复制。
-  python server/oss/upload_site_videos.py --videos "D:\\某个文件夹"
-      指定视频源目录（默认桌面"遗址视频"）。
-
-OSS 环境变量（仅 OSS 模式需要，与 /assets/upload-sign 共用）：
-  OSS_ACCESS_KEY_ID / OSS_ACCESS_KEY_SECRET / OSS_ENDPOINT / OSS_BUCKET
-  （建议 Bucket 开公共读；App 通过公网 https 链接直接播放）
-
-本地静态模式的 video_url 存相对路径 assets/site_videos/{siteId}.mp4，
-由 App 端按 SERVER_BASE 拼接完整地址，cpolar 隧道地址变化后无需重新登记。
-"""
 
 import argparse
 import json
@@ -38,7 +12,6 @@ STATIC_ASSETS = SERVER_DIR / 'static' / 'assets'
 SITES_SEED = (SERVER_DIR.parent / 'entry' / 'src' / 'main' / 'resources'
               / 'rawfile' / 'sites_seed.json')
 def _default_video_dir() -> Path:
-    """默认视频目录：兼容桌面重定向（PSAppDeployToolkit\\Desktop）与常规 Desktop。"""
     for candidate in (Path.home() / 'PSAppDeployToolkit' / 'Desktop' / '遗址视频',
                       Path.home() / 'Desktop' / '遗址视频'):
         if candidate.is_dir():
@@ -51,7 +24,6 @@ OSS_KEY_PREFIX = 'app/site_videos'
 
 
 def _load_local_env() -> None:
-    """加载 server/app/.env（gitignored），让 OSS/DB 凭据免手动 export。"""
     try:
         from dotenv import load_dotenv
         load_dotenv(APP_DIR / '.env')
@@ -66,7 +38,6 @@ def _oss_configured() -> bool:
 
 
 def load_site_mapping() -> dict:
-    """sites_seed.json -> {遗迹名: (site_id, intro)}（顺序即 id，1..35）。"""
     data = json.loads(SITES_SEED.read_text(encoding='utf-8'))
     mapping = {}
     for idx, site in enumerate(data):
@@ -75,7 +46,6 @@ def load_site_mapping() -> dict:
 
 
 def scan_videos(video_dir: Path, mapping: dict) -> list:
-    """扫描视频目录，返回 [(site_id, name, intro, mp4路径)]，未匹配的文件打印警告。"""
     if not video_dir.is_dir():
         print('ERROR: 视频目录不存在: %s' % video_dir, file=sys.stderr)
         sys.exit(1)
@@ -94,7 +64,6 @@ def scan_videos(video_dir: Path, mapping: dict) -> list:
 
 
 def publish_local(entries: list, force: bool) -> dict:
-    """复制到 server/static/assets/site_videos/，返回 {site_id: 相对路径 url}。"""
     dest_dir = STATIC_ASSETS / 'site_videos'
     dest_dir.mkdir(parents=True, exist_ok=True)
     urls = {}
@@ -111,7 +80,6 @@ def publish_local(entries: list, force: bool) -> dict:
 
 
 def publish_oss(entries: list, force: bool) -> dict:
-    """直传阿里云 OSS app/site_videos/{siteId}.mp4，返回 {site_id: 公网 https url}。"""
     try:
         import oss2
     except ImportError:
@@ -140,16 +108,14 @@ def publish_oss(entries: list, force: bool) -> dict:
 
 
 def register(urls: dict, entries: list) -> None:
-    """把 video_url 登记进 MySQL site_videos 表（按 site_id upsert）。"""
     sys.path.insert(0, str(APP_DIR))
-    from config import load_settings  # noqa: E402
-    from database import SiteVideo, create_session_factory  # noqa: E402
+    from config import load_settings
+    from database import SiteVideo, create_session_factory
 
     settings = load_settings()
     factory = create_session_factory(settings)
     db = factory()
     try:
-        # 表不存在时补建（AUTO_CREATE_TABLES 未开也生效）
         from database import Base
         from sqlalchemy import create_engine
         engine = create_engine(settings.database_url)

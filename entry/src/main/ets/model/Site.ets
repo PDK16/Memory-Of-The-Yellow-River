@@ -31,11 +31,6 @@ export interface Site {
   images: string[];
 }
 
-/**
- * 解析 sites.poems 字段：
- * 新格式为 JSON 数组字符串 [{"t","a","b","n"}]；
- * 兼容旧格式（纯文本短句）——回落为单条"题咏"条目。
- */
 export function parsePoems(raw: string): PoemEntry[] {
   const trimmed: string = raw.trim();
   if (trimmed.startsWith('[')) {
@@ -60,7 +55,6 @@ export function parsePoems(raw: string): PoemEntry[] {
         return out;
       }
     } catch (error) {
-      // 走旧格式回落
     }
   }
   if (trimmed === '') {

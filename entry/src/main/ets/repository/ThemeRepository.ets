@@ -56,7 +56,6 @@ export class ThemeRepository {
 
   async deleteTheme(themeId: number): Promise<void> {
     try {
-      // 软删除墓碑：保留行与绑定，同步层按 updated_at LWW 传播删除
       await this.safeExecuteSql('UPDATE themes SET deleted = 1, updated_at = ? WHERE id = ?',
         [Date.now(), themeId]);
       SyncHolder.notifyLocalChange();
@@ -132,7 +131,6 @@ export class ThemeRepository {
     return { themes: themes, edges: edges };
   }
 
-  /** 构建本地图谱主题同步记录（含删除墓碑与内嵌遗址列表），用于 LWW 推送。 */
   async buildThemeRecords(): Promise<SyncThemeRecord[]> {
     const sql: string = 'SELECT id, client_id, name, "desc", updated_at, deleted FROM themes ' +
       'ORDER BY client_id';
@@ -162,7 +160,6 @@ export class ThemeRepository {
     return records;
   }
 
-  /** 云端图谱主题记录合并到本地（记录级 LWW：云端 updated_at 更新者胜）。 */
   async mergeCloudThemes(records: SyncThemeRecord[]): Promise<void> {
     for (let i = 0; i < records.length; i++) {
       const record: SyncThemeRecord = records[i];
@@ -180,7 +177,7 @@ export class ThemeRepository {
       }
       if (themeId < 0) {
         if (record.deleted) {
-          continue; // 未知主题的墓碑，无需落地
+          continue;
         }
         const bucket: relationalStore.ValuesBucket = {
           'name': record.name,
@@ -229,7 +226,6 @@ export class ThemeRepository {
     return ids;
   }
 
-  /** 按云端记录重建主题的遗址绑定（仅接受本地语料中存在的遗址）。 */
   private async rebuildThemeSites(themeId: number, siteIds: number[]): Promise<void> {
     await this.safeExecuteSql('DELETE FROM theme_sites WHERE theme_id = ?', [themeId]);
     for (let i = 0; i < siteIds.length; i++) {

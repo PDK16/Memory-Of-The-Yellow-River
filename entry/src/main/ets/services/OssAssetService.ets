@@ -58,12 +58,6 @@ function extractSign(raw: object): UploadSign | undefined {
   return sign;
 }
 
-/**
- * OSS 资源上云服务：
- * 服务器（/assets/upload-sign，JWT 鉴权）签发预签名 PUT URL，
- * App 端用 ArkTS http 直传 OSS，不持有 AK/SK；
- * 上传后把公网 https 链接写回本地 RDB sites.images（逗号分隔）。
- */
 export class OssAssetService {
   private makeClient(): http.HttpRequest {
     return http.createHttp();
@@ -128,7 +122,6 @@ export class OssAssetService {
     }
   }
 
-  /** 上传单个 rawfile 图片到 OSS，返回公网 https 链接。 */
   async uploadRawImage(context: common.Context, token: string, rawPath: string,
     objectKey: string): Promise<string> {
     const contentType: string = objectKey.endsWith('.png') ? 'image/png' : 'image/jpeg';
@@ -138,7 +131,6 @@ export class OssAssetService {
     return sign.publicUrl;
   }
 
-  /** 上传任意字节到 OSS（如相册头像），返回公网 https 链接。 */
   async uploadBytes(token: string, data: Uint8Array, objectKey: string): Promise<string> {
     const contentType: string = objectKey.endsWith('.png') ? 'image/png' : 'image/jpeg';
     const sign: UploadSign = await this.fetchUploadSign(token, objectKey, contentType);
@@ -146,10 +138,6 @@ export class OssAssetService {
     return sign.publicUrl;
   }
 
-  /**
-   * 批量把 rawfile site_images/ 下 {siteId}_n.jpg 上传到 OSS，
-   * 并把 https 链接按文件顺序写回 sites.images；已上传过的（幂等）自动跳过。
-   */
   async upgradeSiteImages(context: common.Context, token: string,
     onProgress?: (progress: OssUploadProgress) => void): Promise<OssUploadSummary> {
     const summary: OssUploadSummary = { uploaded: 0, skipped: 0, failed: 0 };
@@ -161,7 +149,6 @@ export class OssAssetService {
       total: matched.length, done: 0,
       uploaded: 0, skipped: 0, failed: 0
     };
-    // 按站点 id 分组
     const groupBySite: Map<number, string[]> = new Map<number, string[]>();
     for (const file of matched) {
       const siteId: number = parseInt(file.split('_')[0]);

@@ -85,7 +85,6 @@ struct TwinScenePage {
   }
 
   async initScene(): Promise<void> {
-    // 先决策后渲染：云端资产可用则首帧即渲染云端场景，避免 Component3D 场景参数动态切换
     let asset: SceneAsset | undefined = undefined;
     try {
       const svc: AssetSyncService = new AssetSyncService();

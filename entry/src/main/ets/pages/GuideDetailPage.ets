@@ -18,7 +18,6 @@ import {
 
 const TAG = 'GuideDetailPage';
 
-/** 攻略详情：查看全文/媒体，支持分享、编辑、删除 */
 @Entry
 @Component
 struct GuideDetailPage {
@@ -75,7 +74,6 @@ struct GuideDetailPage {
       });
   }
 
-  /** 分享攻略：文本记录 + 图片/视频记录（优先原始媒体库 uri，沙箱路径兜底转 file:// uri） */
   private shareGuide(): void {
     const g: Guide | undefined = this.guide;
     if (g === undefined) {

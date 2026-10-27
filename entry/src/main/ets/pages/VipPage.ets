@@ -38,7 +38,6 @@ function shortDate(iso: string): string {
   return iso.length >= 10 ? iso.substring(0, 10) : iso;
 }
 
-// 离线兜底套餐：与服务器 /vip/plans 数据保持一致，无网时会员中心展示不变
 function builtinPlans(): VipPlanInfo[] {
   const list: VipPlanInfo[] = [];
   list.push({

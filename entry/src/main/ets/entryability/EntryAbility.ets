@@ -16,7 +16,6 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
-    // Main window is created, set main page for this ability
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onWindowStageCreate');
 
     DbHelper.getRdbStore(this.context).catch((error: BusinessError) => {
@@ -29,7 +28,6 @@ export default class EntryAbility extends UIAbility {
         return;
       }
       windowStage.getMainWindow().then((win: window.Window) => {
-        // 注册全局生效的毛笔标题字体（须在 loadContent 回调内注册，避免与首页首次渲染竞态）
         win.getUIContext().getFont().registerFont({
           familyName: 'HhjyBrushKai',
           familySrc: $rawfile('fonts/title_kai.ttf')
@@ -48,17 +46,14 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageDestroy(): void {
-    // Main window is destroyed, release UI related resources
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onWindowStageDestroy');
   }
 
   onForeground(): void {
-    // Ability has brought to foreground
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onForeground');
   }
 
   onBackground(): void {
-    // Ability has back to background
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onBackground');
   }
 }

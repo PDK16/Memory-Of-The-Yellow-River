@@ -1,4 +1,3 @@
-"""Server configuration loaded from environment / .env."""
 
 import os
 from dataclasses import dataclass

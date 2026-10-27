@@ -1,20 +1,3 @@
-"""知识库发布管线：sites_seed.json（35 处遗址 RAG 全文资料）
--> 阿里云 OSS app/knowledge/sites_seed.json。
-
-上传后任意设备部署的服务端通过 KNOWLEDGE_BASE_URL 从云端拉取同一份
-知识库（服务端启动时 云端优先 -> 本地缓存 -> 随包种子 三级回退），
-保证所有设备的 AI 问答基于一致且最新的遗址资料。
-
-用法（PowerShell，项目任意目录）：
-  python server/oss/upload_knowledge_base.py            自动模式：配置了 OSS 则上传
-  python server/oss/upload_knowledge_base.py --force    内容相同时也覆盖上传
-
-OSS 环境变量（与其他发布脚本共用，读取 server/app/.env）：
-  OSS_ACCESS_KEY_ID / OSS_ACCESS_KEY_SECRET / OSS_ENDPOINT / OSS_BUCKET
-
-请在 server/app/.env 中配置：
-  KNOWLEDGE_BASE_URL=https://{bucket}.{endpoint}/app/knowledge/sites_seed.json
-"""
 
 import argparse
 import json
@@ -30,7 +13,6 @@ OSS_KEY = 'app/knowledge/sites_seed.json'
 
 
 def _load_local_env() -> None:
-    """加载 server/app/.env（gitignored），让 OSS 凭据免手动 export。"""
     try:
         from dotenv import load_dotenv
         load_dotenv(APP_DIR / '.env')
@@ -56,7 +38,6 @@ def publish_oss(force: bool) -> str:
     if not SITES_SEED.is_file():
         print('ERROR: 知识库源文件不存在: %s' % SITES_SEED, file=sys.stderr)
         sys.exit(1)
-    # 源数据合法性检查：必须是 35 条遗址记录
     data = json.loads(SITES_SEED.read_text(encoding='utf-8'))
     if not isinstance(data, list) or not data:
         print('ERROR: sites_seed.json 不是非空数组', file=sys.stderr)

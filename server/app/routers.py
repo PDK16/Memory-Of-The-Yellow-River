@@ -1,8 +1,3 @@
-"""Router factory: builds all API routers bound to settings + session factory.
-
-Routers are created via factories so tests can assemble the app against an
-in-memory SQLite database with custom settings.
-"""
 
 import json
 import random
@@ -38,7 +33,6 @@ _OBJECT_KEY_RE = re.compile(r'^app/[A-Za-z0-9][A-Za-z0-9_\-./]*$')
 
 
 def _require_user_factory(settings: Settings, factory: sessionmaker):
-    """Return a FastAPI dependency that resolves the Bearer token to a User."""
 
     def require_user(authorization: str = Header(default='')) -> User:
         if not authorization.startswith('Bearer '):
@@ -61,8 +55,6 @@ def _require_user_factory(settings: Settings, factory: sessionmaker):
 
 
 def _db_dependency(factory: sessionmaker):
-    # 生成器依赖：FastAPI 在响应结束后会继续迭代执行 finally，
-    # 确保 session 关闭、连接归还连接池（否则连接泄漏耗尽 QueuePool）。
     def dependency():
         db = factory()
         try:
@@ -94,7 +86,6 @@ def build_auth_router(settings: Settings, factory: sessionmaker) -> APIRouter:
             select(User).where(User.username == body.username)
         ).scalar_one_or_none()
         if user is None and '@' in body.username:
-            # 支持使用绑定邮箱 + 密码登录
             user = db.execute(
                 select(User).where(User.email == body.username)
             ).scalar_one_or_none()
@@ -154,7 +145,6 @@ def build_auth_router(settings: Settings, factory: sessionmaker) -> APIRouter:
         db.add(EmailCode(email=body.email, code=code,
                          expire_at=datetime.now() + timedelta(minutes=5)))
         db.commit()
-        # 已配置 SMTP（如 QQ 邮箱）时真实发送验证码邮件
         if smtp_configured(settings):
             try:
                 send_code_email(settings, body.email, code)
@@ -257,7 +247,6 @@ def build_auth_router(settings: Settings, factory: sessionmaker) -> APIRouter:
         ).scalar_one_or_none()
         if exists is not None:
             raise HTTPException(status_code=409, detail='该邮箱已注册')
-        # 用户名取邮箱本地部分，清理非法字符；冲突时追加随机数字
         local = re.sub(r'[^A-Za-z0-9_]', '', body.email.split('@')[0])[:20]
         if len(local) < 2:
             local = f'u{local}' if local else 'user'
@@ -294,7 +283,6 @@ def build_announcements_router(factory: sessionmaker) -> APIRouter:
 
 
 def build_site_videos_router(factory: sessionmaker) -> APIRouter:
-    """遗迹官方导览视频：GET /sites/videos（免鉴权，App 攻略 Tab 拉取后置顶展示）。"""
     router = APIRouter(prefix='/sites', tags=['sites'])
     get_db_dep = _db_dependency(factory)
 
@@ -375,14 +363,13 @@ def build_assets_router(settings: Settings, factory: sessionmaker) -> APIRouter:
 
     @router.post('/upload-sign', response_model=UploadSignOut)
     def upload_sign(body: UploadSignIn, user: User = Depends(require_user)):
-        """Issue a presigned OSS PUT URL so the app can upload without AK/SK."""
         key = body.object_key
         if not _OBJECT_KEY_RE.match(key) or '..' in key:
             raise HTTPException(status_code=400, detail='object_key must look like app/...')
         if not (settings.oss_key_id and settings.oss_key_secret
                 and settings.oss_endpoint and settings.oss_bucket):
             raise HTTPException(status_code=503, detail='oss not configured')
-        import oss2  # lazy import: server core must run without oss2 installed
+        import oss2
         endpoint = settings.oss_endpoint
         if not endpoint.startswith('http'):
             endpoint = 'https://' + endpoint
@@ -428,7 +415,6 @@ def build_ai_router(service: AiChatService) -> APIRouter:
 
     @router.post('/moderate', response_model=GuideModerationOut)
     def moderate(body: GuideModerationIn):
-        """攻略发布前 AI 审核：不合规/失实返回 passed=False 及原因，服务不可用返回 503。"""
         try:
             result = service.moderate(body.title, body.content)
         except AiChatUnavailable as exc:
@@ -443,11 +429,6 @@ def build_ai_router(service: AiChatService) -> APIRouter:
 
 
 def build_sync_router(settings: Settings, factory: sessionmaker) -> APIRouter:
-    """收藏 / 标签 / 图谱主题 / 通知删除状态 / AI 对话历史的云端同步。
-
-    除对话历史为整体覆盖外，其余均为记录级 LWW（updated_at_ms 新者胜，
-    相等时云端胜），删除以墓碑记录（deleted=1）表示，保证离线删除也能同步。
-    """
     router = APIRouter(prefix='/sync', tags=['sync'])
     require_user = _require_user_factory(settings, factory)
     get_db_dep = _db_dependency(factory)

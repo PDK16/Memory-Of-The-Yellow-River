@@ -1,10 +1,3 @@
-/**
- * 上传视频攻略页：
- * 1. 从"本地相册"选择视频（当前为模拟相册：内置公网示例视频源；
- *    接入后端后替换为 PhotoViewPicker 选取真实相册视频并上传）；
- * 2. 填写视频标题（必填）与文字描述；
- * 3. 点击"发布"写入本地模拟数据（GuideFeedStore）并返回，攻略 Tab 自动刷新。
- */
 import { router } from '@kit.ArkUI';
 import {
   GuideFeedStore,
@@ -18,23 +11,16 @@ import {
 } from '../common/constants/Constants';
 import { FeedVideoPlayer } from '../components/FeedVideoPlayer';
 
-/** 标题最大字数 */
 const MAX_TITLE_LENGTH: number = 30;
-/** 描述最大字数 */
 const MAX_DESC_LENGTH: number = 500;
 
 @Entry
 @Component
 struct PublishVideoGuidePage {
-  /** 已选视频名称（空串表示未选择） */
   @State selectedVideoName: string = '';
-  /** 已选视频地址 */
   @State selectedVideoUrl: string = '';
-  /** 已选视频时长文案 */
   @State selectedDuration: string = '';
-  /** 标题输入内容（必填） */
   @State titleInput: string = '';
-  /** 描述输入内容 */
   @State descInput: string = '';
 
   private store: GuideFeedStore = GuideFeedStore.getInstance();
@@ -43,14 +29,12 @@ struct PublishVideoGuidePage {
     this.getUIContext().getPromptAction().showToast({ message: msg, duration: 2000 });
   }
 
-  /** 选中某个相册视频 */
   private pickVideo(video: MockAlbumVideo): void {
     this.selectedVideoName = video.name;
     this.selectedVideoUrl = video.url;
     this.selectedDuration = video.durationText;
   }
 
-  /** 校验并发布 */
   private submit(): void {
     if (this.selectedVideoUrl === '') {
       this.toast('请先从相册选择视频');
@@ -61,13 +45,11 @@ struct PublishVideoGuidePage {
       this.toast('请填写视频标题');
       return;
     }
-    // 写入本地模拟数据仓库，成功后攻略 Tab 通过 EVENT_FEED_CHANGED 事件自动刷新
     this.store.publishVideoGuide(title, this.descInput.trim(), this.selectedVideoUrl);
     this.toast('发布成功');
     router.back();
   }
 
-  /** 相册视频候选单元格（选中态高亮边框） */
   @Builder
   albumVideoCell(video: MockAlbumVideo) {
     Column({ space: 6 }) {
@@ -109,7 +91,6 @@ struct PublishVideoGuidePage {
 
   build() {
     Column() {
-      // 顶部标题栏
       Row() {
         Text('返回')
           .fontSize(14)
@@ -127,10 +108,8 @@ struct PublishVideoGuidePage {
       }
       .width('100%')
 
-      // 表单区（可滚动）
       Scroll() {
         Column({ space: 12 }) {
-          // 相册视频选择（模拟相册）
           Text('从相册选择视频（模拟相册，单选）')
             .fontSize(13)
             .fontWeight(FontWeight.Medium)
@@ -143,7 +122,6 @@ struct PublishVideoGuidePage {
           }
           .width('100%')
 
-          // 已选视频预览（点击可试播；发布后按原地址进入信息流）
           if (this.selectedVideoUrl !== '') {
             Column({ space: 6 }) {
               Text(`已选：${this.selectedVideoName}（${this.selectedDuration}）`)
@@ -164,7 +142,6 @@ struct PublishVideoGuidePage {
             .padding({ top: 2 })
           }
 
-          // 标题（必填）
           TextInput({ placeholder: '视频标题（必填）' })
             .height(46)
             .fontSize(14)
@@ -175,7 +152,6 @@ struct PublishVideoGuidePage {
               this.titleInput = value;
             })
 
-          // 视频文字描述
           TextArea({ placeholder: '补充视频文字描述，讲讲这段黄河之旅…', text: this.descInput })
             .height(120)
             .fontSize(14)
@@ -196,7 +172,6 @@ struct PublishVideoGuidePage {
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
 
-      // 发布按钮
       Text('发布')
         .fontSize(16)
         .fontWeight(FontWeight.Medium)

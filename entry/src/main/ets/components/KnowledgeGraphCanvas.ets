@@ -56,7 +56,6 @@ export struct KnowledgeGraphCanvas {
     this.drawGraph();
   }
 
-  // 实测：ctx.width/height 本身就是 vp 单位（326.86 × 320），直接使用即可
   private canvasWidthVp(): number {
     return this.ctx.width;
   }
@@ -94,9 +93,7 @@ export struct KnowledgeGraphCanvas {
     this.ctx.fillRect(0, 0, w, h);
     this.nodePositions = [];
 
-    // 缩放 + 平移变换（以画布中心为基准）
     this.ctx.save();
-    // 显式裁剪：缩放/拖动后的绘制严格限制在画布区域内，不遮挡页面下方内容
     this.ctx.beginPath();
     this.ctx.rect(0, 0, w, h);
     this.ctx.clip();
@@ -182,7 +179,6 @@ export struct KnowledgeGraphCanvas {
   }
 
   private onClickHit(x: number, y: number): void {
-    // 屏幕坐标 → 图形坐标（逆变换），均为 vp 单位
     const w: number = this.canvasWidthVp();
     const h: number = this.canvasHeightVp();
     const gx: number = (x - w / 2 - this.offsetX) / this.graphScale + w / 2;
@@ -214,7 +210,6 @@ export struct KnowledgeGraphCanvas {
             this.onClickHit(event.x, event.y);
           })
 
-        // 放大后才出现的拖拽层：按住拖动查看放大部分，点击穿透到画布
         if (this.zoomed) {
           Column()
             .width('100%')
@@ -235,7 +230,6 @@ export struct KnowledgeGraphCanvas {
             )
         }
 
-        // ===== 圆形 + / − 缩放按钮 =====
         Column({ space: 10 }) {
           Stack() {
             Column()

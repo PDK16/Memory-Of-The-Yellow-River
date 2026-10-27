@@ -1,9 +1,3 @@
-"""API tests running against an in-memory SQLite database (no MySQL needed).
-
-Covers: auth happy path + failures, announcements filtering, VIP purchase
-flow, asset manifest URL composition, and the Mimo-unconfigured 503 degrade
-path required by the release plan.
-"""
 
 import sys
 from datetime import datetime
@@ -14,12 +8,12 @@ import pytest
 APP_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP_DIR))
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from config import Settings  # noqa: E402
-from database import Announcement, AssetManifest, VipPlan  # noqa: E402
-from main import create_app  # noqa: E402
-from recommend_service import RecommendService, SiteCorpus  # noqa: E402
+from config import Settings
+from database import Announcement, AssetManifest, VipPlan
+from main import create_app
+from recommend_service import RecommendService, SiteCorpus
 
 SITES_SEED = APP_DIR.parents[1] / 'entry' / 'src' / 'main' / 'resources' / 'rawfile' / 'sites_seed.json'
 
@@ -34,7 +28,7 @@ def make_settings(**overrides) -> Settings:
         mimo_api_key='',
         mimo_model='',
         sites_seed_path=SITES_SEED,
-        knowledge_base_url='',  # 测试环境不拉取云端知识库，直接用随包种子
+        knowledge_base_url='',
         auto_create_tables=True,
         oss_key_id='',
         oss_key_secret='',
@@ -122,7 +116,6 @@ def test_vip_flow(client):
     plans = r.json()
     assert len(plans) == 1 and plans[0]['name'] == '体验会员'
 
-    # purchase requires auth
     assert client.post('/vip/purchase', json={'plan_id': plans[0]['id']}).status_code == 401
 
     token = register_and_login(client)
@@ -167,7 +160,7 @@ def test_recommend_503_when_mimo_unconfigured(client):
 def test_corpus_ids_match_seed_order():
     corpus = SiteCorpus(SITES_SEED)
     assert len(corpus.sites) == 35
-    assert corpus.by_id[1]['name']  # seed order -> id 1
+    assert corpus.by_id[1]['name']
     assert corpus.by_id[35]['name']
 
 
@@ -207,7 +200,6 @@ def test_sync_favorites_lww(client):
     assert fav1['deleted'] is False
     assert data['loose_tags'][0]['name'] == '待实地探访'
 
-    # 过期时间戳的推送被忽略（LWW：旧不覆盖新）
     stale = {'favorites': [{'site_id': 1, 'updated_at_ms': t1 - 1000,
                             'deleted': True, 'tags': []}],
              'loose_tags': []}
@@ -216,7 +208,6 @@ def test_sync_favorites_lww(client):
     fav1 = next(f for f in data['favorites'] if f['site_id'] == 1)
     assert fav1['deleted'] is False
 
-    # 更新的删除墓碑生效
     tomb = {'favorites': [{'site_id': 1, 'updated_at_ms': t3,
                            'deleted': True, 'tags': []}],
             'loose_tags': []}
@@ -235,10 +226,9 @@ def test_sync_themes_lww(client):
     assert client.put('/sync/themes', json=body, headers=headers).status_code == 200
     data = client.get('/sync/themes', headers=headers).json()
     assert len(data['themes']) == 1
-    assert data['themes'][0]['sites'] == [1, 2]  # 去重 + 排序
+    assert data['themes'][0]['sites'] == [1, 2]
     assert data['themes'][0]['name'] == '仰韶之旅'
 
-    # 旧时间戳忽略
     stale = {'themes': [{'client_id': 'theme-abc', 'name': '旧名',
                          'description': '', 'sites': [],
                          'updated_at_ms': t1 - 1000, 'deleted': True}]}
@@ -247,7 +237,6 @@ def test_sync_themes_lww(client):
     assert data['themes'][0]['name'] == '仰韶之旅'
     assert data['themes'][0]['deleted'] is False
 
-    # 新时间戳覆盖
     fresh = {'themes': [{'client_id': 'theme-abc', 'name': '新名',
                          'description': '', 'sites': [3],
                          'updated_at_ms': t2, 'deleted': False}]}
@@ -266,7 +255,6 @@ def test_sync_notification_deletes(client):
     data = client.get('/sync/notifications', headers=headers).json()
     assert data['deleted'] == [{'announcement_id': 1, 'updated_at_ms': t1}]
 
-    # 追加第二条
     body2 = {'deleted': [{'announcement_id': 2, 'updated_at_ms': t2}]}
     client.put('/sync/notifications', json=body2, headers=headers)
     data = client.get('/sync/notifications', headers=headers).json()

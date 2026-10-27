@@ -11,11 +11,6 @@ interface LocalImageEntry {
   seq: number;
 }
 
-/**
- * 内置 rawfile 遗址图片缓存：
- * site_images/ 下图片按 {siteId}_{序号}.jpg 命名，
- * 首次调用后缓存每个遗址的第一张图，用于 OSS 图片未同步时的本地回退。
- */
 export class SiteImageUtil {
   private static cache: Map<number, LocalImageEntry> = new Map<number, LocalImageEntry>();
   private static loading: boolean = false;

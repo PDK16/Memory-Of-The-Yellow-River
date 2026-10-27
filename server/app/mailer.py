@@ -1,7 +1,3 @@
-"""SMTP 邮件发送（QQ 邮箱等）。
-
-同步阻塞调用，FastAPI 的 def 端点在线程池中执行，不会阻塞事件循环。
-"""
 
 import logging
 import smtplib
@@ -15,12 +11,10 @@ logger = logging.getLogger(__name__)
 
 
 def smtp_configured(settings: Settings) -> bool:
-    """SMTP 三要素（主机 / 账号 / 授权码）齐全时才真实发信。"""
     return bool(settings.smtp_host and settings.smtp_user and settings.smtp_pass)
 
 
 def send_code_email(settings: Settings, to_email: str, code: str) -> None:
-    """通过 SMTP 发送验证码邮件，失败抛出异常由调用方处理。"""
     subject = '黄河记忆邮箱验证码'
     body = (
         f'您正在使用「黄河记忆」App，本次验证码为：\n\n'
@@ -42,5 +36,5 @@ def send_code_email(settings: Settings, to_email: str, code: str) -> None:
     finally:
         try:
             client.quit()
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass

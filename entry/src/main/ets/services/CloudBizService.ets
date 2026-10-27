@@ -35,7 +35,7 @@ export interface CloudRecommendInfo {
 }
 
 export interface AiChatMessage {
-  role: string; // 'user' | 'assistant'
+  role: string;
   content: string;
 }
 
@@ -46,12 +46,12 @@ export interface AiChatResult {
 }
 
 export interface GuideModerationResult {
-  status: string; // 'pass' | 'block' | 'unavailable'
+  status: string;
   reason: string;
 }
 
 export interface PurchaseResult {
-  outcome: string; // 'ok' | 'needLogin' | 'networkError'
+  outcome: string;
   membership: MembershipInfo | null;
 }
 
@@ -60,10 +60,6 @@ export interface FavoriteRecordsPayload {
   looseTags: SyncLooseTagRecord[];
 }
 
-/**
- * 本地兜底公告（与 server/db/seed.sql 保持一致）。
- * 服务器不可达时首页公告栏回退到该列表，保证模块离线可见。
- */
 export const DEFAULT_ANNOUNCEMENTS: AnnouncementInfo[] = [
   {
     id: 1,
@@ -179,10 +175,6 @@ interface ChatHistoryRaw {
   messages?: ChatHistoryMessageRaw[];
 }
 
-/**
- * 云端业务接口封装：公告 / VIP 套餐与会员 / AI 推荐。
- * 所有失败路径都返回空值，由页面回退到本地数据或提示离线。
- */
 export class CloudBizService {
   private async request(path: string, method: http.RequestMethod, token: string,
     body: string, timeoutMs: number = 5000): Promise<http.HttpResponse | undefined> {
@@ -331,10 +323,6 @@ export class CloudBizService {
     }
   }
 
-  /**
-   * 云端 AI 推荐（Mimo 大模型）。服务端未配置或失败时返回空数组，
-   * 调用方回退本地 Jaccard+余弦推荐。
-   */
   async fetchCloudRecommend(likedSiteIds: number[], topN: number): Promise<CloudRecommendInfo[]> {
     const body: string = JSON.stringify({ liked_site_ids: likedSiteIds, top_n: topN });
     const resp: http.HttpResponse | undefined = await this.request('/recommend',
@@ -368,10 +356,6 @@ export class CloudBizService {
     }
   }
 
-  /**
-   * AI 遗址问答（MiMo 大模型）。LLM 响应较慢，
-   * 独立请求并将读超时放宽到 60 秒。
-   */
   async aiChat(history: AiChatMessage[]): Promise<AiChatResult> {
     const client: http.HttpRequest = http.createHttp();
     try {
@@ -403,11 +387,6 @@ export class CloudBizService {
     }
   }
 
-  /**
-   * 攻略发布前 AI 内容审核（POST /ai/moderate，MiMo 大模型）。
-   * 返回 'pass'（通过）/ 'block'（不合规或失实，reason 为具体原因）/
-   * 'unavailable'（服务不可达或 AI 未配置，调用方自行决定放行策略）。
-   */
   async moderateGuide(title: string, content: string): Promise<GuideModerationResult> {
     const client: http.HttpRequest = http.createHttp();
     try {
@@ -441,10 +420,6 @@ export class CloudBizService {
     }
   }
 
-  /**
-   * 云端同步（LWW）：拉取当前账号的收藏记录（含内嵌标签、删除墓碑）与独立标签记录。
-   * 未登录、网络失败或响应异常时返回 undefined。
-   */
   async fetchFavoriteRecords(token: string): Promise<FavoriteRecordsPayload | undefined> {
     if (token === '') {
       return undefined;
@@ -501,7 +476,6 @@ export class CloudBizService {
     }
   }
 
-  /** 云端同步（LWW）：上传收藏与独立标签记录（服务端按 updated_at 合并）。 */
   async uploadFavoriteRecords(token: string, favorites: SyncFavoriteRecord[],
     looseTags: SyncLooseTagRecord[]): Promise<boolean> {
     if (token === '') {
@@ -538,7 +512,6 @@ export class CloudBizService {
     return resp !== undefined && resp.responseCode === 200;
   }
 
-  /** 云端同步（LWW）：拉取图谱主题记录（含删除墓碑）。失败返回 undefined。 */
   async fetchThemeRecords(token: string): Promise<SyncThemeRecord[] | undefined> {
     if (token === '') {
       return undefined;
@@ -582,7 +555,6 @@ export class CloudBizService {
     }
   }
 
-  /** 云端同步（LWW）：上传图谱主题记录（服务端按 updated_at 合并）。 */
   async uploadThemeRecords(token: string, themes: SyncThemeRecord[]): Promise<boolean> {
     if (token === '') {
       return false;
@@ -606,7 +578,6 @@ export class CloudBizService {
     return resp !== undefined && resp.responseCode === 200;
   }
 
-  /** 云端同步：拉取已删除通知记录。失败返回 undefined。 */
   async fetchNotificationDeletes(token: string):
     Promise<SyncNotificationDeleteRecord[] | undefined> {
     if (token === '') {
@@ -639,7 +610,6 @@ export class CloudBizService {
     }
   }
 
-  /** 云端同步：上传已删除通知记录（服务端按 updated_at 合并）。 */
   async uploadNotificationDeletes(token: string,
     records: SyncNotificationDeleteRecord[]): Promise<boolean> {
     if (token === '') {
@@ -658,7 +628,6 @@ export class CloudBizService {
     return resp !== undefined && resp.responseCode === 200;
   }
 
-  /** 云端同步：拉取 AI 对话历史。失败返回 undefined。 */
   async fetchChatHistory(token: string): Promise<AiChatMessage[] | undefined> {
     if (token === '') {
       return undefined;
@@ -687,7 +656,6 @@ export class CloudBizService {
     }
   }
 
-  /** 云端同步：上传 AI 对话历史（整体覆盖）。 */
   async uploadChatHistory(token: string, messages: AiChatMessage[]): Promise<boolean> {
     if (token === '') {
       return false;

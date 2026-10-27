@@ -1,21 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""GeoJSON -> GLB pipeline for the Yellow River digital twin scene.
-
-Reads the real river LineString from rawfile/geo/yellow_river.geojson and the
-35 site seed records from rawfile/sites_seed.json, then generates a GLB
-containing:
-  - a color-zoned terrain heightfield (valley / plain / loess hills / mountain)
-  - bank + river water ribbons following the real GeoJSON polyline
-  - one pillar mesh per era, colored to match the app-side eraColor palette
-
-Pure standard library; no third-party dependencies.
-
-Usage:
-  python gen_glb.py                 # generate into server/pipeline/output/
-  python gen_glb.py --install       # also copy into rawfile/scene/yellow_river.glb
-  python gen_glb.py --cell 0.4      # finer terrain grid
-"""
 
 import argparse
 import hashlib
@@ -33,35 +15,30 @@ GEOJSON_PATH = RAWFILE / 'geo' / 'yellow_river.geojson'
 SITES_PATH = RAWFILE / 'sites_seed.json'
 DEFAULT_OUT_DIR = Path(__file__).resolve().parent / 'output'
 
-# era -> (r, g, b) linear factors, mirroring Constants.ets eraColor()
 ERA_COLORS = {
-    '仰韶': (0.898, 0.243, 0.243),  # E53E3E
-    '龙山': (0.867, 0.420, 0.125),  # DD6B20
-    '夏商': (0.839, 0.620, 0.180),  # D69E2E
-    '周':   (0.220, 0.631, 0.412),  # 38A169
-    '汉唐': (0.194, 0.510, 0.808),  # 3182CE
-    '宋':   (0.502, 0.353, 0.835),  # 805AD5
+    '仰韶': (0.898, 0.243, 0.243),
+    '龙山': (0.867, 0.420, 0.125),
+    '夏商': (0.839, 0.620, 0.180),
+    '周':   (0.220, 0.631, 0.412),
+    '汉唐': (0.194, 0.510, 0.808),
+    '宋':   (0.502, 0.353, 0.835),
 }
-ERA_FALLBACK = (0.545, 0.361, 0.965)  # 8B5CF6
+ERA_FALLBACK = (0.545, 0.361, 0.965)
 
-# terrain zone thresholds (by cell-center height) and colors
 TERRAIN_ZONES = [
-    (0.35, (0.659, 0.725, 0.541)),  # valley green   A8B98A
-    (1.00, (0.788, 0.729, 0.561)),  # plain          C9BA8F
-    (2.00, (0.690, 0.553, 0.341)),  # loess hills    B08D57
+    (0.35, (0.659, 0.725, 0.541)),
+    (1.00, (0.788, 0.729, 0.561)),
+    (2.00, (0.690, 0.553, 0.341)),
 ]
-TERRAIN_MOUNTAIN = (0.490, 0.420, 0.365)  # 7D6B5D
-BANK_COLOR = (0.851, 0.753, 0.541)  # D9C08A
-RIVER_COLOR = (0.180, 0.435, 0.718)  # 2E6FB7
+TERRAIN_MOUNTAIN = (0.490, 0.420, 0.365)
+BANK_COLOR = (0.851, 0.753, 0.541)
+RIVER_COLOR = (0.180, 0.435, 0.718)
 
 
 def clamp(v, lo, hi):
     return lo if v < lo else (hi if v > hi else v)
 
 
-# --------------------------------------------------------------------------
-# data loading
-# --------------------------------------------------------------------------
 
 def load_river_lines(path):
     with open(path, encoding='utf-8') as f:
@@ -100,12 +77,8 @@ def load_sites(path):
     return sites
 
 
-# --------------------------------------------------------------------------
-# projection
-# --------------------------------------------------------------------------
 
 class Projection:
-    """Equirectangular lng/lat -> local plane (x, z), z grows southward."""
 
     def __init__(self, min_lng, max_lng, min_lat, max_lat,
                  units_per_deg=10.0, margin=4.0):
@@ -122,9 +95,6 @@ class Projection:
         return ((lng - self.cx) * self.sx, (self.cy - lat) * self.sy)
 
 
-# --------------------------------------------------------------------------
-# terrain height (procedural, geo-informed; DEM can be plugged in later)
-# --------------------------------------------------------------------------
 
 def dist_to_seg(px, pz, ax, az, bx, bz):
     abx, abz = bx - ax, bz - az
@@ -154,28 +124,20 @@ class RiverField:
 
 
 def terrain_height(x, z, river_dist):
-    """Loess-plateau-inspired procedural relief, flattened near the river.
-
-    A real DEM provider can replace this function later without touching the
-    mesh assembly code below.
-    """
     f = clamp((river_dist - 2.0) / 7.0, 0.0, 1.0)
     h = (1.6 * math.sin(x * 0.18 + 1.2) * math.cos(z * 0.23)
          + 0.9 * math.sin((x + z) * 0.13 + 0.5))
     if x < -12.0:
-        h += (-12.0 - x) * 0.16   # west loess tableland uplift
+        h += (-12.0 - x) * 0.16
     if z > 8.0:
-        h += (z - 8.0) * 0.22     # south Funiu mountains
+        h += (z - 8.0) * 0.22
     if x > 20.0:
-        h += (x - 20.0) * 0.10    # east Taihang edge
+        h += (x - 20.0) * 0.10
     if h < 0.0:
         h = 0.0
     return h * f
 
 
-# --------------------------------------------------------------------------
-# GLB assembly
-# --------------------------------------------------------------------------
 
 GL_FLOAT = 5126
 GL_USHORT = 5123
@@ -294,9 +256,6 @@ class GlbBuilder:
         return bytes(out)
 
 
-# --------------------------------------------------------------------------
-# mesh construction
-# --------------------------------------------------------------------------
 
 def build_terrain(glb, proj, river, cell):
     cols = int(math.ceil(proj.half_w * 2.0 / cell)) + 1
@@ -311,7 +270,6 @@ def build_terrain(glb, proj, river, cell):
             h = terrain_height(x, z, river.dist(x, z))
             heights.append(h)
             pos.extend((x, h, z))
-    # smooth normals via central differences on the heightfield
     for r in range(rows):
         for c in range(cols):
             hl = heights[r * cols + max(c - 1, 0)]
@@ -325,7 +283,6 @@ def build_terrain(glb, proj, river, cell):
     pos_acc = glb.add_positions(pos)
     nrm_acc = glb.add_normals(nrm)
 
-    # bucket each cell into a terrain zone by its center height
     zone_colors = [z[1] for z in TERRAIN_ZONES] + [TERRAIN_MOUNTAIN]
     zone_idx = [[] for _ in zone_colors]
     for r in range(rows - 1):
@@ -425,12 +382,8 @@ def build_pillars(glb, proj, river, sites):
     return built
 
 
-# --------------------------------------------------------------------------
-# main
-# --------------------------------------------------------------------------
 
 def smooth_line(line, passes=2):
-    """Chaikin corner-cutting to make the 16-point polyline look natural."""
     for _ in range(passes):
         out = [line[0]]
         for i in range(len(line) - 1):

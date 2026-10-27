@@ -1,4 +1,3 @@
-"""Pydantic request / response schemas."""
 
 from datetime import date, datetime
 from typing import Optional
@@ -49,7 +48,6 @@ class EmailSendIn(BaseModel):
 
 class EmailSendOut(BaseModel):
     sent: bool
-    # 未接入真实邮件服务商时（CODE_DEV_MODE=true）回传验证码，便于联调演示
     dev_code: Optional[str] = None
 
 
@@ -122,7 +120,6 @@ class AnnouncementOut(BaseModel):
 
 
 class SiteVideoOut(BaseModel):
-    """遗迹官方导览视频（攻略 Tab 置顶官方内容）。"""
     site_id: int
     name: str
     title: str
@@ -185,10 +182,8 @@ class RecommendOut(BaseModel):
     items: list
 
 
-# ===== 云端同步（记录级 LWW，时间戳为 epoch 毫秒）=====
 
 class SyncFavoriteRecord(BaseModel):
-    """收藏记录：site_id 为跨设备主键，deleted=True 表示删除墓碑，tags 为内嵌标签名。"""
     site_id: int = Field(ge=1, le=999)
     created_at_ms: Optional[int] = None
     updated_at_ms: int = Field(ge=0)
@@ -197,7 +192,6 @@ class SyncFavoriteRecord(BaseModel):
 
 
 class SyncLooseTagRecord(BaseModel):
-    """未绑定任何收藏的独立标签记录（重命名/删除也走 LWW）。"""
     name: str = Field(min_length=1, max_length=32)
     updated_at_ms: int = Field(ge=0)
     deleted: bool = False
@@ -209,7 +203,6 @@ class SyncFavoritesIn(BaseModel):
 
 
 class SyncThemeRecord(BaseModel):
-    """图谱主题记录：client_id 为跨设备主键，sites 为内嵌遗址 id 列表。"""
     client_id: str = Field(min_length=4, max_length=64)
     name: str = Field(min_length=1, max_length=64)
     description: str = Field(default='', max_length=2000)

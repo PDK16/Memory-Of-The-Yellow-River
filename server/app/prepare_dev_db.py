@@ -1,10 +1,3 @@
-"""One-off dev helper: prepare a local sqlite DB with tables + seed rows.
-
-Usage (PowerShell):
-  $env:DATABASE_URL='sqlite:///D:/MemoryOfTheYellowRiver/server/hhjy_dev.db'
-  $env:AUTO_CREATE_TABLES='true'
-  .venv/Scripts/python.exe prepare_dev_db.py
-"""
 
 import sys
 from datetime import datetime
@@ -12,10 +5,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from config import load_settings  # noqa: E402
-from database import (Announcement, AssetManifest, User, VipPlan,  # noqa: E402
+from config import load_settings
+from database import (Announcement, AssetManifest, User, VipPlan,
                       create_session_factory)
-from security import hash_password  # noqa: E402
+from security import hash_password
 
 GLB_MD5 = '4dce23b71abcdcc7dba68f771747b596'
 GLB_SIZE = 163812

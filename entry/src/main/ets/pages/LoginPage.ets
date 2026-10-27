@@ -66,7 +66,6 @@ struct LoginPage {
   @State codeLoginCode: string = '';
   @State loginCountdown: number = 0;
   @State codeLoginBusy: boolean = false;
-  // 修改密码（账号页）
   @State pwdOpen: boolean = false;
   @State pwdVerified: boolean = false;
   @State oldPassword: string = '';
@@ -79,7 +78,6 @@ struct LoginPage {
   @State pwdResetNew: string = '';
   @State resetCountdown: number = 0;
   @State pwdResetBusy: boolean = false;
-  // 登录页：邮箱注册 / 忘记密码
   @State regOpen: boolean = false;
   @State regEmail: string = '';
   @State regCode: string = '';
@@ -172,7 +170,6 @@ struct LoginPage {
         this.messageOk = true;
         this.profileLoaded = false;
         this.loadProfile();
-        // 登录成功后立即全量同步云端用户数据（收藏/图谱/通知状态）
         CloudSyncService.syncAll(getContext(this), true).catch((): void => {
         });
         CloudSyncService.ensureNetworkWatch(getContext(this));
@@ -837,7 +834,6 @@ struct LoginPage {
       if (this.savedUser !== undefined) {
         Scroll() {
           Column({ space: 14 }) {
-            // ===== 头像 =====
             Column({ space: 10 }) {
               this.avatarView(88)
               Button(this.avatarBusy ? '上传中…' : '📷 从本地相册选择')
@@ -878,7 +874,6 @@ struct LoginPage {
             .width('100%')
             .alignItems(HorizontalAlign.Center)
 
-            // ===== 昵称 =====
             Column({ space: 6 }) {
               this.sectionLabel('昵称')
               TextInput({ placeholder: '请输入昵称', text: this.nickname })
@@ -890,7 +885,6 @@ struct LoginPage {
             }
             .width('100%')
 
-            // ===== 用户账号（登录用）=====
             Column({ space: 6 }) {
               this.sectionLabel('用户账号（登录时输入的账号）')
               TextInput({ placeholder: '请输入用户账号（2-32 位）', text: this.accountName })
@@ -902,7 +896,6 @@ struct LoginPage {
             }
             .width('100%')
 
-            // ===== 性别 =====
             Column({ space: 6 }) {
               this.sectionLabel('性别')
               Row({ space: 10 }) {
@@ -924,7 +917,6 @@ struct LoginPage {
             }
             .width('100%')
 
-            // ===== 生日 =====
             Column({ space: 6 }) {
               this.sectionLabel('生日')
               Row({ space: 10 }) {
@@ -945,7 +937,6 @@ struct LoginPage {
             }
             .width('100%')
 
-            // ===== 邮箱（验证码绑定，可用于登录）=====
             Column({ space: 6 }) {
               this.sectionLabel('邮箱')
               Row({ space: 10 }) {
@@ -1008,7 +999,6 @@ struct LoginPage {
             }
             .width('100%')
 
-            // ===== 密码 =====
             Column({ space: 6 }) {
               this.sectionLabel('密码')
               Row({ space: 10 }) {
@@ -1145,7 +1135,6 @@ struct LoginPage {
             }
             .width('100%')
 
-            // ===== 保存 =====
             Button(this.savingProfile ? '保存中…' : '保存资料')
               .width('100%')
               .height(44)
@@ -1157,7 +1146,6 @@ struct LoginPage {
                 this.saveProfile();
               })
 
-            // ===== 账号信息 =====
             Column({ space: 8 }) {
               Row() {
                 Text('用户名')
@@ -1202,7 +1190,6 @@ struct LoginPage {
       } else {
         Scroll() {
           Column({ space: 16 }) {
-            // ===== 登录方式切换 =====
             Row({ space: 10 }) {
               Text('密码登录')
                 .fontSize(14)
@@ -1232,7 +1219,6 @@ struct LoginPage {
             .width('100%')
 
             if (this.codeLoginMode) {
-              // ===== 邮箱验证码登录 =====
               TextInput({ placeholder: '邮箱地址', text: this.codeLoginEmail })
                 .width('100%')
                 .height(44)
@@ -1273,9 +1259,7 @@ struct LoginPage {
                 .fontSize(12)
                 .fontColor(COLOR_TEXT_TERTIARY)
             } else {
-              // ===== 密码登录 / 邮箱注册 / 忘记密码 =====
               if (this.regOpen) {
-                // ===== 邮箱注册面板 =====
                 Text('邮箱注册新账号')
                   .fontSize(15)
                   .fontColor(COLOR_TEXT_SECONDARY)
@@ -1347,7 +1331,6 @@ struct LoginPage {
                   .fontSize(12)
                   .fontColor(COLOR_TEXT_TERTIARY)
               } else if (this.fgOpen) {
-                // ===== 忘记密码面板 =====
                 Text('重置密码')
                   .fontSize(15)
                   .fontColor(COLOR_TEXT_SECONDARY)
@@ -1407,7 +1390,6 @@ struct LoginPage {
                     this.message = '';
                   })
               } else {
-                // ===== 密码登录 =====
                 Text('登录云端账号')
                   .fontSize(15)
                   .fontColor(COLOR_TEXT_SECONDARY)

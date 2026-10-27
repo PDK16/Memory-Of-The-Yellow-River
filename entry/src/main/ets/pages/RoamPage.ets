@@ -14,9 +14,6 @@ import {
 const TAG: string = 'RoamPage';
 const INK_COLOR: string = '#1A1A1A';
 
-/**
- * 漫游遗址数据模型（坐标与 H5 侧 SITES 数据保持一致）
- */
 class RoamSite {
   readonly siteName: string;
   readonly era: string;
@@ -33,15 +30,6 @@ class RoamSite {
   }
 }
 
-/**
- * H5 → 鸿蒙 通信桥：
- * - onCityPicked：H5 点击遗址标记后回传遗址名
- * - onMapError：H5 地图初始化失败时回传错误信息（便于定位环境问题）
- * - onRoamStep：H5 自动漫游每"放大飞入"一站时回传（遗址名 + 序号 + 总数）
- * - onMapReady：H5 地图引擎初始化完成时回传
- * - onViewDetail：H5 详情卡片「查看详情」按钮回传遗址名（暂停漫游 + 跳详情页）
- * 该对象经 Web 组件的 javaScriptProxy 注入到 H5 的 window 上。
- */
 class RoamBridgeProxy {
   private onPicked: (name: string) => void;
   private onError: (msg: string) => void;
@@ -80,11 +68,6 @@ class RoamBridgeProxy {
   }
 }
 
-/**
- * 遗址漫游按钮数据：App 收录的 35 处黄河流域遗址
- * （与 rawfile/roam/index.html 内 SITES、sites_seed.json 保持一致），
- * 按年代配色，点击飞行到遗址上空。
- */
 const ROAM_SITE_LIST: RoamSite[] = [
   new RoamSite('仰韶村遗址', '仰韶', 111.69, 34.76, 90000),
   new RoamSite('庙底沟遗址', '仰韶', 111.2, 34.77, 90000),
@@ -123,27 +106,20 @@ const ROAM_SITE_LIST: RoamSite[] = [
   new RoamSite('仓颉陵', '汉唐', 115.09, 36.06, 90000)
 ];
 
-/** 年代筛选页签：全部 + 六大年代（与 Constants 的 ERAS 一致） */
 const ERA_TABS: string[] = ['全部'].concat(ERAS);
 
-/**
- * 遗址 3D 漫游页：
- * Web 组件加载本地 rawfile/roam/index.html（CesiumJS/Leaflet 双引擎地图），
- * 35 处遗址按年代配色立标；鸿蒙按钮调用 H5 的 window.flyToCity 实现镜头漫游，
- * H5 点击遗址标记后经 roamBridge 把遗址名回传到本页展示。
- */
 @Entry
 @Component
 struct RoamPage {
   @State webReady: boolean = false;
-  @State engineReady: boolean = false; // H5 地图引擎（Cesium/Leaflet）初始化完成
+  @State engineReady: boolean = false;
   @State pickedSite: string = '';
   @State mapError: string = '';
   @State selectedEra: string = '全部';
-  @State isRoaming: boolean = false; // 自动漫游进行中标记
-  @State roamLabel: string = ''; // 漫游进度文案（当前遗址 + 序号）
-  private targetSiteName: string = ''; // 详情页跳转携带的目标遗址名（定位后清空）
-  private pausedForDetail: boolean = false; // 因「查看详情」跳详情页而暂停的自动漫游（返回时恢复）
+  @State isRoaming: boolean = false;
+  @State roamLabel: string = '';
+  private targetSiteName: string = '';
+  private pausedForDetail: boolean = false;
   private webController: webview.WebviewController = new webview.WebviewController();
   private roamProxy: RoamBridgeProxy = new RoamBridgeProxy(
     (name: string): void => {
@@ -176,11 +152,6 @@ struct RoamPage {
     }
   }
 
-  /**
-   * 详情页跳转场景：地图引擎就绪后自动定位到目标遗址——
-   * 调用 H5 的 mapFlyIn 飞入遗址上空最大视角（3D 引擎 1500m 低空 / 2D 引擎最大瓦片级别），
-   * 并经 showSiteCard 弹出该遗址的详情卡片。
-   */
   private tryFlyToTarget(): void {
     if (this.targetSiteName === '' || !this.webReady || !this.engineReady) {
       return;
@@ -209,10 +180,6 @@ struct RoamPage {
     this.pickedSite = name;
   }
 
-  /**
-   * 鸿蒙 → H5：调用网页全局 flyToCity(lon, lat, height, duration)
-   * 触发地图引擎镜头平滑漫游动画（飞到遗址上空）
-   */
   private flyToSite(site: RoamSite): void {
     if (!this.webReady) {
       this.getUIContext().getPromptAction().showToast({ message: '地图加载中，请稍候' });
@@ -225,7 +192,6 @@ struct RoamPage {
       });
   }
 
-  /** 按当前选中的年代页签过滤遗址列表 */
   private getSitesOfEra(): RoamSite[] {
     if (this.selectedEra === '全部') {
       return ROAM_SITE_LIST;
@@ -233,12 +199,6 @@ struct RoamPage {
     return ROAM_SITE_LIST.filter((site: RoamSite): boolean => site.era === this.selectedEra);
   }
 
-  /**
-   * 开始自动漫游：把当前年代筛选出的遗址序列序列化为 JSON 传给 H5，
-   * 由 H5 的 startAutoRoam 完成循环动画——
-   * 每站先从上一站最大视角缩回正常俯瞰（2.5s）→ 再平滑飞入本遗址放到最大（4s）
-   * → 弹详情卡片 + 经 onRoamStep 回传进度 → 驻留约 7s 后进入下一站。
-   */
   private startRoam(): void {
     if (!this.webReady) {
       this.getUIContext().getPromptAction().showToast({ message: '地图加载中，请稍候' });
@@ -263,7 +223,6 @@ struct RoamPage {
     this.isRoaming = true;
   }
 
-  /** 停止自动漫游（H5 清除动画定时器并收起详情卡片） */
   private stopRoam(): void {
     this.isRoaming = false;
     if (this.webReady) {
@@ -274,11 +233,6 @@ struct RoamPage {
     }
   }
 
-  /**
-   * H5 详情卡片「查看详情」按钮回调：暂停自动漫游（H5 冻结当前漫游进度），
-   * 跳转对应遗址详情页；返回本页时在 onPageShow 中恢复漫游。
-   * siteId 与服务端 sites 表自增 id 一致（seed 顺序 1..35，同 ROAM_SITE_LIST 顺序）。
-   */
   private viewSiteDetail(name: string): void {
     let siteId: number = -1;
     for (let i = 0; i < ROAM_SITE_LIST.length; i++) {
@@ -301,7 +255,6 @@ struct RoamPage {
     RouteUtil.goSiteDetail(siteId);
   }
 
-  /** 从遗址详情页返回：恢复因「查看详情」而暂停的自动漫游（H5 从当前站继续） */
   onPageShow(): void {
     if (!this.pausedForDetail) {
       return;
@@ -317,7 +270,6 @@ struct RoamPage {
 
   build() {
     Column() {
-      // ===== 顶栏 =====
       Row({ space: 12 }) {
         BackButton()
         Column({ space: 2 }) {
@@ -336,12 +288,11 @@ struct RoamPage {
       .alignItems(VerticalAlign.Center)
       .padding({ left: 16, right: 16, top: 12, bottom: 8 })
 
-      // ===== 地图：Web 组件加载本地 rawfile/roam/index.html，右下角悬浮"自动漫游"开关 =====
       Stack({ alignContent: Alignment.BottomEnd }) {
         Web({ src: $rawfile('roam/index.html'), controller: this.webController })
-          .javaScriptAccess(true) // 开启 JS 权限，允许执行 H5 脚本
-          .domStorageAccess(true) // 允许 H5 使用 DOM 存储
-          .javaScriptProxy({ // 将 roamProxy 注入 H5 的 window.roamBridge（H5 → 鸿蒙通道）
+          .javaScriptAccess(true)
+          .domStorageAccess(true)
+          .javaScriptProxy({
             object: this.roamProxy,
             name: 'roamBridge',
             methodList: ['onCityPicked', 'onMapError', 'onRoamStep', 'onMapReady', 'onViewDetail'],
@@ -352,7 +303,6 @@ struct RoamPage {
             this.tryFlyToTarget();
           })
 
-        // 悬浮按钮：一键开始/停止自动漫游（沿遗址序列自动飞行 + 逐站弹详情卡片）
         Button(this.isRoaming ? '⏹ 停止漫游' : '▶ 开始漫游')
           .fontSize(13)
           .fontWeight(FontWeight.Bold)
@@ -373,7 +323,6 @@ struct RoamPage {
       }
       .layoutWeight(1)
 
-      // ===== 双向通信状态条：展示 H5 回传的遗址名 / 错误信息 =====
       Row({ space: 8 }) {
         Text('H5 → 鸿蒙')
           .fontSize(10)
@@ -406,7 +355,6 @@ struct RoamPage {
       .alignItems(VerticalAlign.Center)
       .padding({ left: 16, right: 16, top: 8 })
 
-      // ===== 年代筛选页签：全部/仰韶/龙山/夏商/周/汉唐/宋 =====
       Scroll() {
         Row({ space: 8 }) {
           ForEach(ERA_TABS, (era: string) => {
@@ -422,7 +370,7 @@ struct RoamPage {
               .padding({ left: 14, right: 14 })
               .onClick(() => {
                 if (this.isRoaming) {
-                  this.stopRoam(); // 漫游中切换年代：先停止当前漫游序列
+                  this.stopRoam();
                 }
                 this.selectedEra = era;
               })
@@ -435,7 +383,6 @@ struct RoamPage {
       .width('100%')
       .margin({ top: 10 })
 
-      // ===== 遗址漫游按钮：按年代配色，点击飞行到遗址上空 =====
       Scroll() {
         Row({ space: 8 }) {
           ForEach(this.getSitesOfEra(), (site: RoamSite) => {

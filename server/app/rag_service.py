@@ -1,10 +1,3 @@
-"""遗址知识库检索（RAG 的 Retrieval 部分）。
-
-每处遗址构建一份文档（名称 / 年代 / 类型 / 城市 / 简介 / 考古发现 /
-大事记 / 旅游信息），使用 BM25（中文字符二元组分词，无第三方分词依赖）
-按用户问题检索最相关的遗址资料，供 AI 问答在生成前注入上下文，
-保证回答与 App 收录的遗址事实相符。
-"""
 
 import logging
 import math
@@ -24,7 +17,6 @@ _WORD_RE = re.compile(r'[A-Za-z0-9]+')
 
 
 def tokenize(text: str) -> list:
-    """中文串切分为字符二元组（单字串保留单字），英文/数字按词小写。"""
     tokens: list = []
     for run in _CJK_RE.findall(text or ''):
         if len(run) == 1:
@@ -36,7 +28,6 @@ def tokenize(text: str) -> list:
 
 
 class SiteKnowledgeBase:
-    """35 处遗址的知识库与 BM25 检索。"""
 
     def __init__(self, corpus):
         self.corpus = corpus
@@ -84,14 +75,12 @@ class SiteKnowledgeBase:
 
     @staticmethod
     def _aliases(name: str) -> list:
-        """全名 + 简称（去掉"遗址"后缀），用于问题中的名称强匹配。"""
         aliases = [name] if name else []
         if name.endswith('遗址') and len(name) > 2:
             aliases.append(name[:-2])
         return aliases
 
     def search(self, query: str, top_k: int = DEFAULT_TOP_K) -> list:
-        """返回与 query 最相关的 top_k 份遗址资料，按相关度降序。"""
         if not self.docs or not query:
             return []
         q_tokens = tokenize(query[:MAX_QUERY_CHARS])
@@ -131,7 +120,6 @@ class SiteKnowledgeBase:
 
 
 def build_evidence(hits: list) -> str:
-    """将检索命中的资料拼装为提示词中的证据文本（带总长上限）。"""
     blocks = []
     total = 0
     for idx, hit in enumerate(hits, start=1):
@@ -146,7 +134,6 @@ def build_evidence(hits: list) -> str:
 
 
 def cited_sites(reply: str, hits: list) -> list:
-    """回答中实际提到的遗址名称（用于追加来源标注，保证可溯源）。"""
     names = []
     for hit in hits:
         name = hit['name']

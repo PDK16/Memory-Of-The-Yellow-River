@@ -65,7 +65,6 @@ export struct MyPage {
     await this.loadMyGuides();
   }
 
-  /** "我的攻略"按作者过滤：登录用用户名，未登录归入"游客" */
   private myAuthor(): string {
     return this.savedUser !== undefined ? this.savedUser.username : '游客';
   }
@@ -203,7 +202,6 @@ export struct MyPage {
     }
   }
 
-  /** 我的攻略入口行：显示数量，点击进入我的攻略独立页 */
   @Builder
   guideEntryRow() {
     Row({ space: 12 }) {
@@ -240,7 +238,6 @@ export struct MyPage {
 
       Scroll() {
         Column({ space: 16 }) {
-          // ===== 账号卡片 =====
           Row({ space: 14 }) {
             this.accountAvatar()
             Column({ space: 5 }) {
@@ -287,7 +284,6 @@ export struct MyPage {
           .borderRadius(14)
           .alignItems(VerticalAlign.Center)
 
-          // ===== 快捷入口 =====
           Column() {
             this.guideEntryRow()
             Divider().color('#F3F4F6').strokeWidth(1)

@@ -1,5 +1,4 @@
-﻿"""SQLAlchemy engine / session / ORM models mirroring server/db/schema.sql."""
-
+﻿
 from datetime import date, datetime
 from typing import Generator, Optional
 
@@ -9,8 +8,6 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from config import Settings
 
-# SQLite does not alias BIGINT primary keys to rowid (no autoincrement);
-# use plain INTEGER there. MySQL keeps BIGINT.
 PK = BigInteger().with_variant(Integer, 'sqlite')
 
 
@@ -87,10 +84,6 @@ class AssetManifest(Base):
 
 
 class SiteVideo(Base):
-    """遗迹官方导览视频（攻略 Tab 置顶的官方内容）。
-
-    video_url 为 OSS 完整 https 地址或本地静态相对路径（assets/site_videos/x.mp4）。
-    """
     __tablename__ = 'site_videos'
 
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
@@ -105,7 +98,6 @@ class SiteVideo(Base):
 
 
 class UserFavorite(Base):
-    """用户收藏的遗址（云端，按账号隔离，记录级 LWW 同步，支持删除墓碑）。"""
     __tablename__ = 'user_favorites'
     __table_args__ = (UniqueConstraint('user_id', 'site_id'),)
 
@@ -118,7 +110,6 @@ class UserFavorite(Base):
 
 
 class UserTag(Base):
-    """用户自定义标签（云端，记录级 LWW 同步）。"""
     __tablename__ = 'user_tags'
     __table_args__ = (UniqueConstraint('user_id', 'name'),)
 
@@ -131,7 +122,6 @@ class UserTag(Base):
 
 
 class UserSiteTag(Base):
-    """用户标签与遗址的绑定关系（云端）。"""
     __tablename__ = 'user_site_tags'
     __table_args__ = (UniqueConstraint('user_id', 'tag_id', 'site_id'),)
 
@@ -142,7 +132,6 @@ class UserSiteTag(Base):
 
 
 class UserChatMessage(Base):
-    """用户与 AI 遗址助手的对话历史（云端）。"""
     __tablename__ = 'user_chat_messages'
 
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
@@ -153,7 +142,6 @@ class UserChatMessage(Base):
 
 
 class UserTheme(Base):
-    """用户自定义知识图谱主题（云端，client_id 跨设备稳定标识，记录级 LWW）。"""
     __tablename__ = 'user_themes'
     __table_args__ = (UniqueConstraint('user_id', 'client_id'),)
 
@@ -168,7 +156,6 @@ class UserTheme(Base):
 
 
 class UserNotificationDelete(Base):
-    """用户已删除（不感兴趣）的公告通知（云端，跨设备同步）。"""
     __tablename__ = 'user_notification_deletes'
     __table_args__ = (UniqueConstraint('user_id', 'announcement_id'),)
 
@@ -178,7 +165,6 @@ class UserNotificationDelete(Base):
     updated_at_ms: Mapped[int] = mapped_column(BigInteger, default=0)
 
 
-# 存量表 additive 升级：create_all 不会给已存在的表加列，这里补齐
 _SCHEMA_UPGRADE_STATEMENTS = [
     'ALTER TABLE user_favorites ADD COLUMN updated_at_ms BIGINT NOT NULL DEFAULT 0',
     'ALTER TABLE user_favorites ADD COLUMN deleted TINYINT NOT NULL DEFAULT 0',
@@ -188,7 +174,6 @@ _SCHEMA_UPGRADE_STATEMENTS = [
 
 
 def ensure_schema_upgrades(engine) -> None:
-    """Best-effort additive migrations for tables created by older versions."""
     from sqlalchemy import text
 
     with engine.connect() as conn:
@@ -197,7 +182,6 @@ def ensure_schema_upgrades(engine) -> None:
                 conn.execute(text(stmt))
                 conn.commit()
             except Exception:
-                # 列已存在等情况：回滚继续下一条
                 conn.rollback()
 
 
