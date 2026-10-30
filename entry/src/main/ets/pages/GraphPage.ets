@@ -309,17 +309,22 @@ export struct GraphPage {
                   .onClick(() => {
                     this.openRename(theme);
                   })
+                Text('编辑')
+                  .fontSize(12)
+                  .fontColor(COLOR_PRIMARY)
+                  .padding({ left: 8 })
+                  .onClick(() => {
+                    this.selectedThemeId = theme.id;
+                  })
                 Text('删除')
                   .fontSize(12)
                   .fontColor('#DC2626')
+                  .padding({ left: 8 })
                   .onClick(() => {
                     this.deleteTheme(theme.id);
                   })
               }
               .width('100%')
-              .onClick(() => {
-                this.selectedThemeId = theme.id;
-              })
 
               if (this.boundSiteIds(theme.id).length === 0) {
                 Text('尚未绑定遗址')
@@ -345,10 +350,23 @@ export struct GraphPage {
 
               if (this.selectedThemeId === theme.id) {
                 Divider().color('#E5E7EB')
-                Text('点选下方遗址，加入该主题（再点一次移除）')
-                  .fontSize(11)
-                  .fontColor(COLOR_TEXT_TERTIARY)
-                  .width('100%')
+                Row({ space: 8 }) {
+                  Text('点选下方遗址，加入该主题（再点一次移除）')
+                    .fontSize(11)
+                    .fontColor(COLOR_TEXT_TERTIARY)
+                    .layoutWeight(1)
+                  Text('完成')
+                    .fontSize(12)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(Color.White)
+                    .backgroundColor(COLOR_PRIMARY)
+                    .borderRadius(10)
+                    .padding({ left: 12, right: 12, top: 4, bottom: 4 })
+                    .onClick(() => {
+                      this.selectedThemeId = 0;
+                    })
+                }
+                .width('100%')
               }
             }
             .alignItems(HorizontalAlign.Start)
@@ -356,7 +374,8 @@ export struct GraphPage {
             .borderRadius(12)
             .backgroundColor(this.selectedThemeId === theme.id ? COLOR_SELECTED : '#F9FAFB')
             .width('100%')
-          }, (theme: ThemeNode) => theme.id.toString())
+          }, (theme: ThemeNode) => theme.id.toString() + '_' + theme.name +
+            '_' + theme.count.toString())
         }
 
         if (this.selectedThemeId !== 0) {
