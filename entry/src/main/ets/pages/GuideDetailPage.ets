@@ -1,9 +1,6 @@
 import { router } from '@kit.ArkUI';
-import { common } from '@kit.AbilityKit';
 import { BusinessError, emitter } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { systemShare } from '@kit.ShareKit';
-import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { fileUri } from '@kit.CoreFileKit';
 import { DbHelper } from '../repository/DbHelper';
 import { GuideRepository } from '../repository/GuideRepository';
@@ -72,43 +69,6 @@ struct GuideDetailPage {
       .catch((error: BusinessError) => {
         hilog.error(0x0000, TAG, 'pushUrl GuideEditPage failed: %{public}s', JSON.stringify(error));
       });
-  }
-
-  private shareGuide(): void {
-    const g: Guide | undefined = this.guide;
-    if (g === undefined) {
-      return;
-    }
-    const context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
-    try {
-      const data: systemShare.SharedData = new systemShare.SharedData({
-        utd: utd.UniformDataType.PLAIN_TEXT,
-        title: g.title,
-        content: `【${g.title}】\n${g.content}\n—— 来自「豫河文脉」`
-      });
-      for (let i = 0; i < g.media.length; i++) {
-        const m: GuideMedia = g.media[i];
-        const uri: string = m.uri !== '' ? m.uri : fileUri.getUriFromPath(m.path);
-        if (uri === '') {
-          continue;
-        }
-        data.addRecord({
-          utd: m.kind === 'video' ? utd.UniformDataType.VIDEO : utd.UniformDataType.IMAGE,
-          uri: uri,
-          title: g.title
-        });
-      }
-      const controller: systemShare.ShareController = new systemShare.ShareController(data);
-      controller.show(context, {
-        previewMode: g.media.length > 0
-          ? systemShare.SharePreviewMode.DETAIL
-          : systemShare.SharePreviewMode.DEFAULT,
-        selectionMode: systemShare.SelectionMode.SINGLE
-      });
-    } catch (error) {
-      hilog.warn(0x0000, TAG, 'shareGuide failed: %{public}s', JSON.stringify(error));
-      this.toast('分享面板拉起失败');
-    }
   }
 
   private confirmDelete(): void {
@@ -289,17 +249,6 @@ struct GuideDetailPage {
         .scrollBar(BarState.Off)
 
         Row({ space: 12 }) {
-          Text('分享')
-            .fontSize(14)
-            .fontColor(COLOR_PRIMARY)
-            .textAlign(TextAlign.Center)
-            .layoutWeight(1)
-            .padding({ top: 10, bottom: 10 })
-            .borderRadius(999)
-            .border({ width: 1, color: '#E5E7EB' })
-            .onClick(() => {
-              this.shareGuide();
-            })
           Text('编辑')
             .fontSize(14)
             .fontColor('#FFFFFF')

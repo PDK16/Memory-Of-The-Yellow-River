@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 # 黄河记忆服务器一键启动脚本
 # 电脑重启后，右键"使用 PowerShell 运行"（会自动申请管理员权限）
 #
@@ -15,7 +15,7 @@ if (-not $isAdmin) {
     exit
 }
 
-$Root = Split-Path -Parent $PSScriptRoot
+$Root = $PSScriptRoot
 $ConstantsFile = "$Root\entry\src\main\ets\common\constants\Constants.ets"
 
 # --- 1. MySQL80 ---
@@ -35,20 +35,28 @@ if ($null -eq $mysql) {
 $uvicornRunning = Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
     Where-Object { $_.CommandLine -like '*uvicorn*main:app*' }
 if ($null -eq $uvicornRunning) {
-    Write-Host '[2/3] 正在启动 FastAPI 服务器 (端口 8000) ...' -ForegroundColor Cyan
-    $outLog = "$env:TEMP\hhjy_server_out.log"
-    $errLog = "$env:TEMP\hhjy_server_err.log"
-    Start-Process -FilePath "$Root\server\.venv\Scripts\python.exe" `
-        -ArgumentList '-m', 'uvicorn', 'main:app', '--host', '0.0.0.0', '--port', '8000' `
-        -WorkingDirectory "$Root\server\app" `
-        -WindowStyle Hidden `
-        -RedirectStandardOutput $outLog -RedirectStandardError $errLog
-    Start-Sleep -Seconds 4
-    try {
-        $resp = Invoke-WebRequest -Uri 'http://127.0.0.1:8000/announcements' -UseBasicParsing -TimeoutSec 5
-        Write-Host "      服务器已就绪 (HTTP $($resp.StatusCode))" -ForegroundColor Green
-    } catch {
-        Write-Host "      服务器可能还在启动，日志: $errLog" -ForegroundColor Yellow
+    $venvPython = "$Root\server\app\.venv\Scripts\python.exe"
+    if (-not (Test-Path $venvPython)) {
+        Write-Host '[2/3] 未找到虚拟环境，无法启动 FastAPI！请先执行:' -ForegroundColor Red
+        Write-Host "      cd $Root\server\app" -ForegroundColor Yellow
+        Write-Host '      python -m venv .venv' -ForegroundColor Yellow
+        Write-Host '      .venv\Scripts\pip install -r requirements.txt' -ForegroundColor Yellow
+    } else {
+        Write-Host '[2/3] 正在启动 FastAPI 服务器 (端口 8000) ...' -ForegroundColor Cyan
+        $outLog = "$env:TEMP\hhjy_server_out.log"
+        $errLog = "$env:TEMP\hhjy_server_err.log"
+        Start-Process -FilePath $venvPython `
+            -ArgumentList '-m', 'uvicorn', 'main:app', '--host', '0.0.0.0', '--port', '8000' `
+            -WorkingDirectory "$Root\server\app" `
+            -WindowStyle Hidden `
+            -RedirectStandardOutput $outLog -RedirectStandardError $errLog
+        Start-Sleep -Seconds 4
+        try {
+            $resp = Invoke-WebRequest -Uri 'http://127.0.0.1:8000/announcements' -UseBasicParsing -TimeoutSec 5
+            Write-Host "      服务器已就绪 (HTTP $($resp.StatusCode))" -ForegroundColor Green
+        } catch {
+            Write-Host "      服务器可能还在启动，日志: $errLog" -ForegroundColor Yellow
+        }
     }
 } else {
     Write-Host '[2/3] FastAPI 服务器已在运行' -ForegroundColor Green
