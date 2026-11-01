@@ -33,5 +33,5 @@ export const COLOR_FAVORITE: string = '#F59E0B';
 export const COLOR_DANGER: string = '#DC2626';
 export const COLOR_DEMO: string = '#D97706';
 export const COLOR_PAGE_BG: string = '#FFFFFF';
-export const SERVER_BASE: string = 'http://3e3d65b1.r5.cpolar.top';
+export const SERVER_BASE: string = 'https://3e3d65b1.r5.cpolar.top';
 

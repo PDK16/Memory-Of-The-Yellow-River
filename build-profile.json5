@@ -14,6 +14,20 @@
           },
         },
       },
+      {
+        name: 'openharmony',
+        compileSdkVersion: '26.0.0',
+        targetSdkVersion: '26.0.0',
+        compatibleSdkVersion: '26.0.0',
+        runtimeOS: 'OpenHarmony',
+        signingConfig: 'openharmony',
+        buildOption: {
+          strictMode: {
+            caseSensitiveCheck: true,
+            useNormalizedOHMUrl: true,
+          },
+        },
+      },
     ],
     buildModeSet: [
       {
@@ -36,6 +50,19 @@
           "storeFile": "C:/Users/12425/.ohos/config/default_MemoryOfTheYellowRiver_N6oCxTbdevuSJRKmq8O1olk2FcOQfIX5Cwk7DZQVrGU=.p12",
           "storePassword": "0000001B281544E20F418AE33128DB7473D581E54D4D3859A348A06A8DBDA104E962E8207632B98599B6E8"
         }
+      },
+      {
+        "name": "openharmony",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "C:/Users/12425/.ohos/config/default_MemoryOfTheYellowRiver_N6oCxTbdevuSJRKmq8O1olk2FcOQfIX5Cwk7DZQVrGU=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001BF6B8E536C1D6D91383698BAF970C8E81315267895E61FB11795E3F391428A98F10D6C5D490752F",
+          "profile": "C:/Users/12425/.ohos/config/default_MemoryOfTheYellowRiver_N6oCxTbdevuSJRKmq8O1olk2FcOQfIX5Cwk7DZQVrGU=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "C:/Users/12425/.ohos/config/default_MemoryOfTheYellowRiver_N6oCxTbdevuSJRKmq8O1olk2FcOQfIX5Cwk7DZQVrGU=.p12",
+          "storePassword": "0000001B281544E20F418AE33128DB7473D581E54D4D3859A348A06A8DBDA104E962E8207632B98599B6E8"
+        }
       }
     ],
   },
@@ -48,6 +75,12 @@
           name: 'default',
           applyToProducts: [
             'default',
+          ],
+        },
+        {
+          name: 'openharmony',
+          applyToProducts: [
+            'openharmony',
           ],
         },
       ],
