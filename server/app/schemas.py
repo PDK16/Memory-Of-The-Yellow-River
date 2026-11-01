@@ -84,11 +84,11 @@ class EmailRegisterIn(BaseModel):
 
 class AiChatMessage(BaseModel):
     role: str = Field(pattern='^(user|assistant)$')
-    content: str = Field(min_length=1, max_length=2000)
+    content: str = Field(min_length=1, max_length=4000)
 
 
 class AiChatIn(BaseModel):
-    messages: list[AiChatMessage] = Field(min_length=1, max_length=20)
+    messages: list[AiChatMessage] = Field(min_length=1, max_length=64)
 
 
 class AiChatOut(BaseModel):

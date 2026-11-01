@@ -16,6 +16,8 @@ const PREF_STORE = 'ai_chat_history';
 const PREF_KEY = 'messages';
 const PAGE_SIZE = 20;
 const MAX_SAVED = 200;
+const MAX_SEND_MESSAGES = 20;
+const MAX_SEND_CHARS = 2000;
 
 const WELCOME: string = '你好！我是豫河文脉 AI 遗址助手，熟悉 App 收录的 35 处黄河流域遗址。可以问我：\n· 仰韶村遗址为什么重要？\n· 哪些遗址适合亲子研学？\n· 隋唐洛阳城遗址该怎么逛？';
 
@@ -174,10 +176,15 @@ struct AiChatPage {
     this.sending = true;
     try {
       const history: AiChatMessage[] = [];
-      for (let i = 0; i < this.allBubbles.length; i++) {
+      const total: number = this.allBubbles.length;
+      const startIdx: number = total > MAX_SEND_MESSAGES ? total - MAX_SEND_MESSAGES : 0;
+      for (let i = startIdx; i < total; i++) {
+        const raw: string = this.allBubbles[i].content;
+        const content: string = raw.length > MAX_SEND_CHARS
+          ? raw.substring(0, MAX_SEND_CHARS) : raw;
         const msg: AiChatMessage = {
           role: this.allBubbles[i].role,
-          content: this.allBubbles[i].content
+          content: content
         };
         history.push(msg);
       }
